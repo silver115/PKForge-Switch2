@@ -28,6 +28,8 @@ also contains the software below. Each licence's full text is in the [`licenses`
 | libkaihen | ISC | `kaihen-ISC.txt` |
 | dr_libs: dr_mp3, dr_flac, dr_wav (David Reid) | Public domain or MIT-0 | `dr_libs-LICENSE.txt` |
 | stb_vorbis (Sean Barrett) | Public domain or MIT | `stb_vorbis-LICENSE.txt` |
+| Mbed TLS 2.28 | Apache-2.0 | `Apache-2.0.txt` |
+| Mozilla's root certificates, as Debian's ca-certificates packs them | MPL-2.0 | `MPL-2.0.txt` |
 | M PLUS Rounded 1c font (The Rounded M+ Project Authors) | SIL Open Font License 1.1 | `MPLUSRounded1c-OFL.txt` |
 | NDS12 font (Caveras) | CC BY-NC-SA 3.0 | `NDS12-license.txt` |
 

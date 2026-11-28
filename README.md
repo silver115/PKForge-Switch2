@@ -18,6 +18,7 @@ Violet, Legends: Arceus and Let's Go Pikachu; the [games table](#games) shows wh
   firmware 23.0.1.
 - About 250 MB free on the SD card: the app is 223 MB, and its save backups need room too.
 - Touch works in handheld mode. Docked mode has not been tested.
+- An internet connection is optional. PKForge uses it only for [gift updates](#mystery-gifts).
 
 ## Installation
 
@@ -64,6 +65,18 @@ PKForge plays your own music in the background. Copy MP3, FLAC, WAV or OGG files
 (an album can keep its own subfolder), then open Settings, Look and feel, Music, and choose **Add music files**. Menus,
 Home, the boxes, the Bank and Poképark can each have their own music, and it fades from one to the next.
 
+## Mystery Gifts
+
+Open a game's boxes, press **Y** and choose **Mystery Gift gallery** to put a gift into the box. A card shows as
+received when PKForge gave it out, or when its Pokémon is already in the boxes or party.
+
+The cards come from Project Pokémon's [EventsGallery](https://github.com/projectpokemon/EventsGallery) and the
+distribution dates from [PKHeX](https://github.com/kwsch/PKHeX). At each start PKForge asks GitHub for cards and dates
+added since its release, so most new gifts need no new version of the app. It sends nothing about you or your saves,
+though GitHub sees the console's IP address, as it does for any download. To keep PKForge offline, open Settings,
+Editing and safety, and turn off **Gift updates**. Some gifts need new PKHeX code as well, and those come with a later
+release.
+
 ## Games
 
 | Game | Reading | Writing |
@@ -75,9 +88,6 @@ Home, the boxes, the Bank and Poképark can each have their own music, and it fa
 
 Writing is switched on for a game only after a console test shows that the game loads a save PKForge wrote. Until
 then, saving in that game shows a message instead.
-
-The Mystery Gift gallery uses Project Pokémon's [EventsGallery](https://github.com/projectpokemon/EventsGallery) as of
-13 November 2026, with Legends: Z-A's Shiny Xerneas; newer gifts come with later releases.
 
 ## Controls
 
@@ -96,7 +106,7 @@ The Mystery Gift gallery uses Project Pokémon's [EventsGallery](https://github.
 ## Limitations
 
 - Every screen and tool has been opened without errors, on a PC test build and on a Switch 2.
-- No internet features yet: no update check, no downloads and no QR import.
+- Apart from the gift updates, no internet features yet: no update check, no sprite downloads and no QR import.
 
 ## Reporting problems
 
@@ -107,9 +117,10 @@ publicly.
 ## Source code
 
 The port's source is on the [`source`](https://github.com/silver115/PKForge-Switch2/tree/source) branch, and each
-release names the tag it was built from (v0.4.0:
-[`switch2-v0.4.0`](https://github.com/silver115/PKForge-Switch2/tree/switch2-v0.4.0)). It is PKForge with the Switch 2
-work added in `switch2/`, `src/PKForge.MauiLite/` and `src/PKForge.Switch2.*`.
+release names the tag it was built from (v0.4.1:
+[`switch2-v0.4.1`](https://github.com/silver115/PKForge-Switch2/tree/switch2-v0.4.1)). It is PKForge with the Switch 2
+work added in `switch2/`, `src/PKForge.MauiLite/` and `src/PKForge.Switch2.*`. Three PKHeX commits it needs are in
+`switch2/patches/pkhex`.
 [`switch2/README.md`](https://github.com/silver115/PKForge-Switch2/blob/source/switch2/README.md) explains how to build
 it.
 
@@ -122,6 +133,8 @@ it.
 - [mono-nx](https://github.com/exelix11/mono-nx) by exelix11, which runs .NET on the console.
 - [kaiHEN](https://github.com/ouncebrew/kaihen) and the libounce toolchain by ouncebrew.
 - SkiaSharp, which draws every screen.
+- [Project Pokémon's EventsGallery](https://github.com/projectpokemon/EventsGallery), for the Mystery Gift cards.
+- [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), for the gift updates' HTTPS.
 
 ## License
 
