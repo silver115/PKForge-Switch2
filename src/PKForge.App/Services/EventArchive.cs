@@ -24,6 +24,9 @@ public static class EventArchive
             try
             {
                 var target = Extract(generation);
+#if SWITCH2
+                GiftUpdates.CopyInto(target, generation);
+#endif
                 EncounterEvent.RefreshMGDB(target);
                 PKForge.Engine.EventDatabaseService.IndexArchive(target);
                 _loadedGeneration = generation;

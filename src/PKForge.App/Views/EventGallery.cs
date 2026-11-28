@@ -42,8 +42,14 @@ public static class EventGallery
                 EventArchive.EnsureLoaded(session.Generation);
                 var p = service.GetSaveProfile(session);
                 var gifts = service.GetGifts(session);
+#if SWITCH2
+                var inSave = GiftsInSave.Find(session);
+                var e = WonderCardAlbum.CreateEntries(gifts, s => SpeciesName(data, s), p,
+                    g => inSave.Contains((g.CardId, g.Species)) || p is not null && history.IsInjected(InjectedGiftHistory.KeyFor(g, p)));
+#else
                 var e = WonderCardAlbum.CreateEntries(gifts, s => SpeciesName(data, s), p,
                     g => p is not null && history.IsInjected(InjectedGiftHistory.KeyFor(g, p)));
+#endif
                 return (p, e);
             });
         }
@@ -1105,7 +1111,12 @@ public static class EventGallery
                 $"Forget all {_ctx.History.Count} recorded gifts? The marks disappear; receiving again still works.", "Forget");
             if (!confirmed) return;
             _ctx.History.Clear();
+#if SWITCH2
+            var inSave = await Task.Run(() => GiftsInSave.Find(_ctx.Session));
+            _all = _all.Select(e => e with { Received = inSave.Contains((e.Gift.CardId, e.Gift.Species)) }).ToArray();
+#else
             _all = _all.Select(e => e with { Received = false }).ToArray();
+#endif
             Requery(keep: Current);
         }
 

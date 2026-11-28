@@ -801,6 +801,12 @@ public sealed partial class HomePage : ContentPage, IPadHandler
 #if SWITCH2
             // The console's legality guard (phase 2) refuses illegal Pokémon unless HaX mode is on.
             (new(Services.HaXMode.IsOn ? "HaX mode: ON" : "HaX mode: OFF", IconPath: "hax", Detail: "ON lets pickers offer any option, even illegal ones. On Switch 2 this also lets illegal Pokémon be saved; using them online can get an account banned."), Stay(ToggleHaXAsync)),
+            (new(Services.GiftUpdates.IsOn ? "Gift updates: ON" : "Gift updates: OFF", IconPath: "update",
+                Detail: "ON fetches new Mystery Gifts from GitHub at each start; nothing about you is sent. Changes take effect at the next start."), Stay(() =>
+            {
+                Services.GiftUpdates.Set(!Services.GiftUpdates.IsOn);
+                return Task.CompletedTask;
+            })),
 #else
             (new(Services.HaXMode.IsOn ? "HaX mode: ON" : "HaX mode: OFF", IconPath: "hax", Detail: "ON lets pickers offer any option, even illegal ones."), Stay(ToggleHaXAsync)),
 #endif

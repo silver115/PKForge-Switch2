@@ -1,4 +1,5 @@
 # Menus by name: Settings (+), then Look and feel, then Music, whose items are checked by name and left with B.
+# Then Editing and safety, where Gift updates is on by default and turns off and on again.
 wait 3000
 page HomePage
 press Plus
@@ -9,6 +10,16 @@ expect-option Add music files
 press B
 wait 600
 expect-option Music
+press B
+wait 600
+choose Editing and safety
+expect-option Gift updates: ON
+choose Gift updates: ON
+wait 600
+expect-option Gift updates: OFF
+choose Gift updates: OFF
+wait 600
+expect-option Gift updates: ON
 press B
 wait 600
 press B

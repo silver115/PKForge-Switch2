@@ -67,6 +67,7 @@ void console_dispose();
 void console_update();
 
 void socket_esnure_init_thread_safe();
+bool socket_try_init_thread_safe();
 void socket_terminate();
 
 void fatal_error(const char *message);

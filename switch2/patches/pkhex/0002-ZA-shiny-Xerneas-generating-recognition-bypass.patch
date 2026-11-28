@@ -1,0 +1,243 @@
+From 034897b520ed8657c3786ea8b53e0520d7da1556 Mon Sep 17 00:00:00 2001
+From: Kurt <kwsch@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 20:38:40 -0600
+Subject: [PATCH 2/3] ZA: shiny Xerneas generating/recognition & bypass
+
+Too expensive to detect PIDIV so check that it matches the params. Users can enable the existing bruteforce search settings if they want to suffer the stutters of computation.
+---
+ .../Templates/Gen9a/LumioseSolver.cs          |   4 +-
+ PKHeX.Core/MysteryGifts/WA9.cs                | 115 ++++++++++++------
+ PKHeX.Core/Resources/legality/mgdb/wa9.pkl    | Bin 23496 -> 24208 bytes
+ 3 files changed, 77 insertions(+), 42 deletions(-)
+
+diff --git a/PKHeX.Core/Legality/Encounters/Templates/Gen9a/LumioseSolver.cs b/PKHeX.Core/Legality/Encounters/Templates/Gen9a/LumioseSolver.cs
+index 9d44da953a267ca4fd918285b5aea28adc9b2cd9..dbd81321a287e6dc462e6765d2cd0cbf8f620089 100644
+--- a/PKHeX.Core/Legality/Encounters/Templates/Gen9a/LumioseSolver.cs
++++ b/PKHeX.Core/Legality/Encounters/Templates/Gen9a/LumioseSolver.cs
+@@ -11,7 +11,7 @@ namespace PKHeX.Core;
+ public static class LumioseSolver
+ {
+     /// <summary>
+-    /// Allow searching for shiny seeds when <see cref="GenerateParam9a.Shiny"/> is <see cref="Shiny.Random"/> and <see cref="PKM.IsShiny"/> is <see langword="true"/> with only 1 roll.
++    /// Allow searching for shiny seeds when <see cref="GenerateParam9a.Shiny"/> is <see cref="Shiny.Random"/> or <see cref="Shiny.Always"/> and <see cref="PKM.IsShiny"/> is <see langword="true"/> with only 1 roll.
+     /// </summary>
+     /// <remarks>
+     /// Recovery of seeds is too slow for realtime checks. Default is <see langword="false"/>.
+@@ -37,7 +37,7 @@ public static bool TryGetSeed(this in GenerateParam9a param, PKM pk, out ulong s
+     {
+         // Technically a rand() result of 0xFFFFFFFF for either EC/PID will double-roll, but we'll just ignore that case due to it being so rare.
+ 
+-        if (param.Shiny is Shiny.Random && pk.IsShiny)
++        if (param.Shiny is not Shiny.Never && pk.IsShiny)
+         {
+             if (param.RollCount == 1 && SearchShiny1) // O(131072)
+                 return TryGetSeedShiny(param, pk, out seed);
+diff --git a/PKHeX.Core/MysteryGifts/WA9.cs b/PKHeX.Core/MysteryGifts/WA9.cs
+index 1f3ce0ceb2d322e98841dc37191aa9d0f94d4f36..73535179c6eda0bc909c294b7116448123ff0cf1 100644
+--- a/PKHeX.Core/MysteryGifts/WA9.cs
++++ b/PKHeX.Core/MysteryGifts/WA9.cs
+@@ -91,30 +91,13 @@ public override int Quantity
+ 
+     public override Shiny Shiny => PIDType switch
+     {
+-        ShinyType8.FixedValue => FixedShinyType(),
+-        ShinyType8.Random => Shiny.Random,
+-        ShinyType8.Never => Shiny.Never,
+-        ShinyType8.AlwaysStar => Shiny.AlwaysStar,
+-        ShinyType8.AlwaysSquare => Shiny.AlwaysSquare,
++        0 => Shiny.Random,
++        1 => Shiny.Never,
++        2 => Shiny.Always,
++        4 => Shiny.FixedValue,
+         _ => throw new ArgumentOutOfRangeException(),
+     };
+ 
+-    private Shiny FixedShinyType() => GetShinyXor() switch
+-    {
+-        0 => Shiny.AlwaysSquare,
+-        <= 15 => Shiny.Always,
+-        _ => Shiny.Never,
+-    };
+-
+-    private uint GetShinyXor()
+-    {
+-        var id32 = IsOldIDFormat ? ID32Old : ID32;
+-        // Player owned anti-shiny fixed PID
+-        if (id32 == 0)
+-            return uint.MaxValue;
+-        return ShinyUtil.GetShinyXor(PID, id32);
+-    }
+-
+     // When applying the ID32, the game sets the DisplayTID7 directly, then sets PA9.DisplaySID7 as (wa9.DisplaySID7 - wa9.CardID)
+     // Since we expose the 16bit (PA9) component values here, just adjust them accordingly with an inlined calc.
+     public override uint ID32 { get => ReadUInt32LittleEndian(Data[0x18..]); set => WriteUInt32LittleEndian(Data[0x18..], value); }
+@@ -181,7 +164,7 @@ public Nature Nature
+ 
+     public int AbilityType { get => Data[0x277]; set => Data[0x277] = (byte)value; }
+ 
+-    public ShinyType8 PIDType { get => (ShinyType8)Data[0x278]; set => Data[0x278] = (byte)value; }
++    public byte PIDType { get => Data[0x278]; set => Data[0x278] = value; }
+ 
+     public byte MetLevel { get => Data[0x279]; set => Data[0x279] = value; }
+ 
+@@ -542,9 +525,6 @@ private void SetPINGA(PA9 pk, EncounterCriteria criteria, PersonalInfo9ZA pi)
+             var success = this.TryApply64(pk, init, param, criteria);
+             if (!success && !this.TryApply64(pk, init, param, criteria.WithoutIVs()))
+                 this.TryApply64(pk, init, param, EncounterCriteria.Unrestricted);
+-
+-            if (PIDType is not (ShinyType8.Never or ShinyType8.Random))
+-                pk.PID = GetPID(pk, PIDType);
+         }
+     }
+ 
+@@ -564,13 +544,13 @@ private void SetPINGA(PA9 pk, EncounterCriteria criteria, PersonalInfo9ZA pi)
+         _ => AbilityPermission.Any12H,
+     };
+ 
+-    private uint GetPID(ITrainerID32 tr, ShinyType8 type) => type switch
++    private uint GetPID(ITrainerID32 tr, Shiny type) => type switch
+     {
+-        ShinyType8.Never        => GetAntishiny(tr), // Random, Never Shiny
+-        ShinyType8.Random       => Util.Rand32(), // Random, Any
+-        ShinyType8.AlwaysStar   => (1u ^ (PID & 0xFFFF) ^ tr.TID16 ^ tr.SID16) << 16 | (PID & 0xFFFF), // Fixed, Force Star
+-        ShinyType8.AlwaysSquare => (0u ^ (PID & 0xFFFF) ^ tr.TID16 ^ tr.SID16) << 16 | (PID & 0xFFFF), // Fixed, Force Square
+-        ShinyType8.FixedValue   => GetFixedPID(tr),
++        Shiny.Never        => GetAntishiny(tr), // Random, Never Shiny
++        Shiny.Random       => Util.Rand32(), // Random, Any
++        Shiny.AlwaysStar   => (1u ^ (PID & 0xFFFF) ^ tr.TID16 ^ tr.SID16) << 16 | (PID & 0xFFFF), // Fixed, Force Star
++        Shiny.AlwaysSquare => (0u ^ (PID & 0xFFFF) ^ tr.TID16 ^ tr.SID16) << 16 | (PID & 0xFFFF), // Fixed, Force Square
++        Shiny.FixedValue   => GetFixedPID(tr),
+         _ => throw new ArgumentOutOfRangeException(nameof(type)),
+     };
+ 
+@@ -595,7 +575,7 @@ private static uint GetAntishiny(ITrainerID32 tr)
+ 
+     private void SetPID(PA9 pk)
+     {
+-        pk.PID = GetPID(pk, PIDType);
++        pk.PID = GetPID(pk, Shiny);
+     }
+ 
+     private void SetIVs(PA9 pk, in EncounterCriteria criteria)
+@@ -640,15 +620,13 @@ public override bool IsMatchExact(PKM pk, EvoCriteria evo)
+             return false;
+ 
+         var shinyType = Shiny;
+-        if (PIDType == ShinyType8.FixedValue)
+-            shinyType = FixedShinyType();
+         if (IsEgg)
+         {
+             if (EggLocation != pk.EggLocation) // traded
+             {
+                 if (pk.EggLocation != Locations.LinkTrade6)
+                     return false;
+-                if (PIDType == ShinyType8.Random && pk is { IsShiny: true, ShinyXor: > 1 })
++                if (Shiny == Shiny.Random && pk is { IsShiny: true, ShinyXor: > 1 })
+                     return false; // shiny traded egg will always have xor0/1.
+             }
+             if (!shinyType.IsValid(pk))
+@@ -718,8 +696,8 @@ public override bool IsMatchExact(PKM pk, EvoCriteria evo)
+         // PID Types 0 and 1 do not use the fixed PID value.
+         // Values 2,3 are specific shiny states, and 4 is fixed value.
+         // 2,3,4 can change if it is a traded egg to ensure the same shiny state.
+-        var type = PIDType;
+-        if (type is ShinyType8.Never or ShinyType8.Random)
++        var type = Shiny;
++        if (type is not Shiny.FixedValue)
+             return true;
+         return pk.PID == GetPID(pk, type);
+     }
+@@ -750,7 +728,7 @@ private bool IsMatchTrainerName(ReadOnlySpan<byte> trainerTrash, PKM pk)
+ 
+     protected override bool IsMatchDeferred(PKM pk) => false;
+ 
+-    protected override bool IsMatchPartial(PKM pk) => !IsHOMEGift && TryGetSeed(pk, out _) != SeedCorrelationResult.Success;
++    protected override bool IsMatchPartial(PKM pk) => !IsHOMEGift && TryGetSeed(pk, out _) == SeedCorrelationResult.Invalid;
+ 
+     #region Lazy Ribbon Implementation
+ 
+@@ -904,10 +882,67 @@ public bool IsMissingExtraMark(PKM pk, out RibbonIndex missing)
+         return false;
+     }
+ 
+-    public SeedCorrelationResult TryGetSeed(PKM pk, out ulong seed) =>
+-        GetParams(PersonalTable.ZA[Species, Form]).TryGetSeed(pk, out seed)
++    public SeedCorrelationResult TryGetSeed(PKM pk, out ulong seed)
++    {
++        var pi = PersonalTable.ZA[Species, Form];
++        var param = GetParams(pi);
++        if (Shiny == Shiny.Always && !LumioseSolver.SearchShiny1)
++        {
++            // Need to check the params match the result, if we're not fully searching for a seed.
++            seed = 0;
++            if (!CheckParamsManually(pk, param))
++                return SeedCorrelationResult.Invalid;
++            return SeedCorrelationResult.Ignore;
++        }
++
++        return param.TryGetSeed(pk, out seed)
+             ? SeedCorrelationResult.Success
+             : SeedCorrelationResult.Invalid;
++    }
++
++    private static bool CheckParamsManually(PKM pk, GenerateParam9a param)
++    {
++        // Bare minimum check since we're bypassing Lumiose RNG solver.
++        if (pk is IScaledSize3 scale && param.SizeType == SizeType9.VALUE && param.Scale != scale.Scale)
++            return false;
++        if (param.Nature is not Nature.Random && pk.Nature != param.Nature)
++            return false;
++
++        // No way to change abilities. Index must match.
++        var abilityNumber = pk.AbilityNumber;
++        var isAbilityValid = param.Ability switch
++        {
++            AbilityPermission.Any12H => abilityNumber is 1 or 2 or 4,
++            AbilityPermission.Any12 => 1 << abilityNumber is 1 or 2,
++            _ => abilityNumber == (int)param.Ability,
++        };
++        if (!isAbilityValid)
++            return false;
++
++        var isGenderValid = param.GenderRatio switch
++        {
++            PersonalInfo.RatioMagicMale => pk.Gender == 0,
++            PersonalInfo.RatioMagicFemale => pk.Gender == 1,
++            PersonalInfo.RatioMagicGenderless => pk.Gender == 2,
++            _ => true
++        };
++        if (!isGenderValid)
++            return false;
++
++        var ivs = param.IVs;
++        if (!ivs.IsSpecified)
++            return pk.FlawlessIVCount >= param.FlawlessIVs;
++        for (int i = 0; i < 6; i++)
++        {
++            var expect = ivs[i];
++            if (expect == -1) // random
++                continue;
++            if (pk.GetIV(i) != expect)
++                return false;
++        }
++
++        return true;
++    }
+ 
+     public LumioseCorrelation Correlation => LumioseCorrelation.SkipTrainer;
+     public byte FlawlessIVCount => GetFlawlessIVCount(IV_HP);
+diff --git a/PKHeX.Core/Resources/legality/mgdb/wa9.pkl b/PKHeX.Core/Resources/legality/mgdb/wa9.pkl
+index 953ce944092b89b4133a0c8ca3c2780580c9c938..67f1cb625f43556da100083eb42263801d2d9b92 100644
+GIT binary patch
+delta 318
+zcmX@HopHim#tkQ;Wf-8qmkq=)Wng3kQtS*27MU6e8)Z}&*;X68HP~q|(NLtGk-?iG
+zks*g6pP?A42|+R8kz>Xq$AU+W6;)0YVH?<qHRob>EI9;p7zYPKVz6}X`cx2`6Tx=i
+zLNx$IKR1x)I7a|TMlyLag)+<r`5O$*FflNtFz^G3$+LJB*yKgzfnf3iCIyb<Z4eaz
+Di=HdH
+
+delta 9
+QcmbQRm+{1Q#tkQ;0T)UHq5uE@
+
+-- 
+2.53.0.windows.1
+

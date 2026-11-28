@@ -33,6 +33,13 @@ void pkf_music_gain(s32 per_mille);                    // 0..1000, heard at once
 s64  pkf_music_position_ms(void);
 s32  pkf_music_state(void);                            // PKF_MUSIC_*
 void pkf_music_shutdown(void);                         // before the app exits: the audio thread ends
+// HTTPS's lower half (pkf_tls.c): one connection at a time to port 443, certificate checked. Errors are mbedTLS's
+// negative codes, or PKF_NOT_ALLOWED. roots_pem ends in a NUL that roots_len counts.
+s64  pkf_tls_open(const char* host, const u8* roots_pem, s64 roots_len, s32 timeout_ms);  // 0
+s64  pkf_tls_write(const u8* buf, s64 len);            // bytes written
+s64  pkf_tls_read(u8* buf, s64 len);                   // bytes read; 0 at the end
+void pkf_tls_close(void);
+void pkf_tls_cancel(void);                             // before the app exits: waits end, nothing opens again
 s64  pkf_keyboard_show(const char* text, const char* guide, s32 max_len, s32 numeric, s32 multiline, char* out, s32 out_len);  // 0 entered, 1 cancelled
 s64  pkf_versions(char* firmware, s32 len, u32* kaihen_protocol);         // "unknown" and 0 when a service fails
 void pkf_register_mono_heap(u64 size, u64 (*used)(void));

@@ -60,6 +60,11 @@ static void* pkfhost_symbol(void* handle, const char* name, char** err, void* us
     SYM_RESOLVE_EXISTING(pkf_music_position_ms);
     SYM_RESOLVE_EXISTING(pkf_music_state);
     SYM_RESOLVE_EXISTING(pkf_music_shutdown);
+    SYM_RESOLVE_EXISTING(pkf_tls_open);
+    SYM_RESOLVE_EXISTING(pkf_tls_write);
+    SYM_RESOLVE_EXISTING(pkf_tls_read);
+    SYM_RESOLVE_EXISTING(pkf_tls_close);
+    SYM_RESOLVE_EXISTING(pkf_tls_cancel);
     SYM_RESOLVE_EXISTING(pkf_versions);
     SYM_RESOLVE_EXISTING(pkf_memory);
     SYM_RESOLVE_EXISTING(pkf_ms_since_main);

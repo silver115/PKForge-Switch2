@@ -69,6 +69,7 @@ Our fork branches, with their patches in `runtime/patches/`:
 
 | Fork | Branch | Head | Patches |
 |---|---|---|---|
+| PKForge-PKHeX `0ef324a7` (the `external/PKHeX` submodule) | local `switch2-pkhex-sync` | `8403e685` | `../patches/pkhex/`: three kwsch/PKHeX commits for Legends: Z-A's gifts. Before building: `git -C external/PKHeX am --keep-cr ../../switch2/patches/pkhex/*.patch` |
 | dotnet/runtime `v10.0.15` + exelix11's port | `ounce-net10` (.NET 10, in use) | `c463b03b3478a426b4da6cb4f8a94dcd4df66029` | `net10/`: the whole series, `git am` onto `v10.0.15` (exelix11's 15 port commits, then ours) |
 | mono/skia (SkiaSharp 3.116.1's pin `c16e913577`) | `ounce` | `af78b51cbae25be86ae59b6271c17a682c929147` | `../../skia/patches/skia-*`: no mmap, no dynamic loader, GPU and JPEG/WebP stubs |
 | Skia's zlib (DEPS `3ca9f16`) | `ounce` | `450b5ad14ef8398b0e0983f454a6c0b83d826c68` | `../../skia/patches/zlib-0001`: static ARM CPU features |

@@ -32,7 +32,7 @@ ROMFS		:=	build/romfs
 
 APP_TITLE	=	PKForge
 APP_AUTHOR	:=	PKForge
-APP_VERSION	:=	0.4.0
+APP_VERSION	:=	0.4.1
 
 ARCH	:=	$(SWITCH2_CPU) -mtp=soft -fPIE
 
@@ -88,6 +88,7 @@ LIBS	:=	$(AOT_OBJS) \
 			$(MONO)/out/lib/libmono-component-hot_reload-stub-static.a \
 			$(MONO)/out/lib/libmono-component-marshal-ilgen-static.a \
 			$(NATIVE)/libz.a \
+			-lmbedtls -lmbedx509 -lmbedcrypto \
 			-pthread -lkaihen -lnx -lm -lstdc++
 
 LIBDIRS	:= $(PORTLIBS) $(LIBNX)

@@ -15,8 +15,9 @@ public static class AppHost
     public const string Build = "320";
 
     /// <param name="music">The console's music output; null (the headless host) keeps the app silent.</param>
+    /// <param name="connect">Opens an HTTPS connection to a host, for the gift updates; null keeps the app offline.</param>
     public static LiteRunner Start(IHostBackend backend, IConsoleSaveHost saves, LitePaths paths, Func<string, Stream> openPackageFile,
-        IMusicOutput? music = null)
+        IMusicOutput? music = null, Func<string, Stream>? connect = null)
     {
         ArgumentNullException.ThrowIfNull(backend);
         // An exception in app code that MauiLite called is logged, as AppLog logs Android's unhandled ones.
@@ -28,11 +29,16 @@ public static class AppHost
         Func<IMusicPlayer>? musicPlayer = music is null
             ? null
             : () => new ConsoleMusicPlayer(music, Path.Combine(root, "music"), Preferences.Default, UiLoop.Current);
-        LitePlatform.Configure(paths, openPackageFile, services => ConsoleServices.Register(services, saves, saveBackups,
-            provider => new ConsoleLegalityGuard(provider.GetRequiredService<ISaveEngine>(), provider.GetRequiredService<ILegalityService>(),
-                provider.GetRequiredService<IBackupService>(), () => HaXMode.IsOn), musicPlayer));
+        LitePlatform.Configure(paths, openPackageFile, services =>
+        {
+            ConsoleServices.Register(services, saves, saveBackups,
+                provider => new ConsoleLegalityGuard(provider.GetRequiredService<ISaveEngine>(), provider.GetRequiredService<ILegalityService>(),
+                    provider.GetRequiredService<IBackupService>(), () => HaXMode.IsOn), musicPlayer);
+            services.AddSingleton<ILegalityService>(new GiftAwareLegality(new PKForge.Engine.LegalityService()));
+        });
         LitePlatform.SetAppInfo("PKForge", "org.pkforge.app", Version, Build);
         ClearStaleEvents(paths.Cache, openPackageFile);
+        GiftUpdates.Start(Path.Combine(paths.AppData, "gift-updates"), connect, openPackageFile);
         // The console's own storage is the one save source, so the emulator-linking wizard never shows.
         Preferences.Default.Set("setup_complete", true);
         var runner = new LiteRunner(MauiProgram.CreateMauiApp(), backend);

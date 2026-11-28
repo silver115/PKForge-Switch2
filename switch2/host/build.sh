@@ -41,6 +41,9 @@ cp "$repo"/switch2/licenses/* "$build/romfs/licenses/"
 if [ -d "$build/publish/app" ]; then
     cp -r "$build/publish/app" "$build/romfs/app"
     rm -rf "$build/publish/app"
+    # The root certificates HTTPS trusts: Mozilla's, from the image's ca-certificates package.
+    cp /etc/ssl/certs/ca-certificates.crt "$build/romfs/app/cacert.pem"
+    cp /usr/share/common-licenses/MPL-2.0 "$build/romfs/licenses/MPL-2.0.txt"
     # Lossless: optipng only re-encodes, so every image decodes to the same pixels (about 9 % smaller, 2026-11-26).
     find "$build/romfs/app" -name '*.png' -print0 | xargs -0 -P 8 -n 20 optipng -quiet -o2 > "$build/optipng.log" 2>&1 || true
 fi

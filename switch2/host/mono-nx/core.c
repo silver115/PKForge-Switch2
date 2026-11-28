@@ -12,28 +12,28 @@ static bool is_applet = false;
 static pthread_mutex_t sockets_mutex = PTHREAD_MUTEX_INITIALIZER;
 static volatile bool using_sockets = false;
 
-void socket_esnure_init_thread_safe()
-{    
+// PKForge: split from socket_esnure_init_thread_safe, for a background user that must not close the app.
+bool socket_try_init_thread_safe()
+{
     pthread_mutex_lock(&sockets_mutex);
     if (using_sockets) {
         pthread_mutex_unlock(&sockets_mutex);
-        return;
+        return true;
     }
-
-    using_sockets = true;
 
     io_debugf("Initializing sockets");
     Result rc = socketInitializeDefault();
-    if (R_FAILED(rc))
-    {
-        using_sockets = false;
-        pthread_mutex_unlock(&sockets_mutex);
-        io_debugf("Failed to init socketing: %08X", rc);
-        fatal_error("failed to init socketing");
-        return;
-    }
-
+    using_sockets = R_SUCCEEDED(rc);
     pthread_mutex_unlock(&sockets_mutex);
+    if (R_FAILED(rc))
+        io_debugf("Failed to init socketing: %08X", rc);
+    return R_SUCCEEDED(rc);
+}
+
+void socket_esnure_init_thread_safe()
+{
+    if (!socket_try_init_thread_safe())
+        fatal_error("failed to init socketing");
 }
 
 void socket_terminate()

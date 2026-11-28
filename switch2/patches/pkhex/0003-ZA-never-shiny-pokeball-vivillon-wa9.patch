@@ -1,0 +1,58 @@
+From 8403e6857377b7f4a5a8799c33c0dac71502fa30 Mon Sep 17 00:00:00 2001
+From: Kurt <kwsch@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 20:56:53 -0600
+Subject: [PATCH 3/3] ZA: never-shiny pokeball vivillon wa9
+
+---
+ .../Templates/Gen9a/LumioseSolver.cs          |   9 +++++++++
+ PKHeX.Core/MysteryGifts/WA9.cs                |   3 +--
+ PKHeX.Core/Resources/legality/mgdb/wa9.pkl    | Bin 24208 -> 24920 bytes
+ 3 files changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/PKHeX.Core/Legality/Encounters/Templates/Gen9a/LumioseSolver.cs b/PKHeX.Core/Legality/Encounters/Templates/Gen9a/LumioseSolver.cs
+index dbd81321a287e6dc462e6765d2cd0cbf8f620089..d6d33f59d11a5ecb28e031232936ad7e99043cd4 100644
+--- a/PKHeX.Core/Legality/Encounters/Templates/Gen9a/LumioseSolver.cs
++++ b/PKHeX.Core/Legality/Encounters/Templates/Gen9a/LumioseSolver.cs
+@@ -75,6 +75,15 @@ private static bool TryGetSeedShiny(in GenerateParam9a param, PKM pk, out ulong
+     private static bool TryGetSeedConsecutive(in GenerateParam9a param, PKM pk, uint ec, uint pid, out ulong seed)
+     {
+         var solver = new XoroMachineConsecutive(ec, pid);
++        if (TryGetSeed(param, pk, solver, out seed))
++            return true;
++
++        if (param.Shiny is not Shiny.Never)
++            return false;
++
++        // Try again assuming the FakeTrainer XORed the resulting PID to be anti-shiny (terrible luck for the player).
++        pid = LumioseRNG.AntiShiny(pid);
++        solver = new XoroMachineConsecutive(ec, pid);
+         return TryGetSeed(param, pk, solver, out seed);
+     }
+ 
+diff --git a/PKHeX.Core/MysteryGifts/WA9.cs b/PKHeX.Core/MysteryGifts/WA9.cs
+index 73535179c6eda0bc909c294b7116448123ff0cf1..9d60a842e364158b9037fd6cb933b8eb039bcfb2 100644
+--- a/PKHeX.Core/MysteryGifts/WA9.cs
++++ b/PKHeX.Core/MysteryGifts/WA9.cs
+@@ -91,8 +91,7 @@ public override int Quantity
+ 
+     public override Shiny Shiny => PIDType switch
+     {
+-        0 => Shiny.Random,
+-        1 => Shiny.Never,
++        0 or 1 => Shiny.Never,
+         2 => Shiny.Always,
+         4 => Shiny.FixedValue,
+         _ => throw new ArgumentOutOfRangeException(),
+diff --git a/PKHeX.Core/Resources/legality/mgdb/wa9.pkl b/PKHeX.Core/Resources/legality/mgdb/wa9.pkl
+index 67f1cb625f43556da100083eb42263801d2d9b92..f562e3e2db68022130b12d2363b19e852c1743c5 100644
+GIT binary patch
+delta 98
+zcmbQRm+{6S#tjqVWEh|zfDObjWng3kQXC8nOZCGNHp-|lZsv$pV3eB5c$-0vNeHTz
+hfngStFtZcGe?|tU$+LJB*hIi!@&YCWj$UDiA^?!F5VimS
+
+delta 9
+Qcmca{h;hPR#tjqV02o^YhyVZp
+
+-- 
+2.53.0.windows.1
+

@@ -39,9 +39,10 @@ var script = args.SkipWhile(arg => arg != "--script").Skip(1).FirstOrDefault();
 var scripted = script is null ? null : new ScriptedBackend(backend);
 try
 {
+    var roots = File.ReadAllBytes("/app/cacert.pem");
     runner = AppHost.Start((IHostBackend?)scripted ?? backend, new NativeConsoleSaveHost(),
         new LitePaths("sdmc:/switch/PKForge/data", "sdmc:/switch/PKForge/cache", "sdmc:/switch/PKForge/data/preferences.json"),
-        name => File.OpenRead("/app/" + name), new NativeMusicOutput());
+        name => File.OpenRead("/app/" + name), new NativeMusicOutput(), host => NativeTlsStream.Connect(host, roots));
     runner.Profiling = true;  // phase 1 builds find slow screens: frame.<Page>.draws and .dirt below
     // Composition draws in bands on every core the process has; the host gave the UI thread the lowest one.
     var mask = NativeSystem.CoreMask();
@@ -81,6 +82,9 @@ catch (Exception error)
 finally
 {
     NativeMusicOutput.Shutdown();  // the audio thread ends before Mono does
+    NativeTlsStream.Cancel();      // and so does the gift update's
+    PKForge.App.Services.GiftUpdates.Wait(TimeSpan.FromSeconds(5));
+    results.Write("gifts.update", PKForge.App.Services.GiftUpdates.Status);
     backend.Dispose();
     if (runner is not null)
         foreach (var (page, open) in runner.Frames.Opens)
