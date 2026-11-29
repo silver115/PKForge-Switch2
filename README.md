@@ -4,8 +4,9 @@
 
 This is [PKForge](https://github.com/sofianeelhor/PKForge), the Pokémon save editor built on PKHeX.Core, running as
 Switch 2 homebrew under kaiHEN. It opens the Pokémon saves stored on the console itself, so there is nothing to export
-first, and you edit them with the touch screen or a controller. In this early version it can save to Legends: Z-A,
-Violet, Legends: Arceus and Let's Go Pikachu; the [games table](#games) shows what has been tested.
+first, and you edit them with the touch screen or a controller. It saves to Legends: Z-A, Violet, Legends: Arceus and
+Let's Go Pikachu, and each of these was read, saved, loaded in the game and restored on a Switch 2 (see the
+[games table](#games)).
 
 > [!WARNING]
 > Editing a save can go wrong, and using edited Pokémon online (trades, battles, Pokémon HOME) can get your Nintendo
@@ -88,12 +89,18 @@ release.
 
 ## Games
 
-| Game | Reading | Writing |
-| --- | --- | --- |
-| Legends: Z-A, Violet, Legends: Arceus, Let's Go Pikachu | Tested on a console | Yes, tested on a console |
-| Scarlet, Let's Go Eevee | Same save format as Violet and Let's Go Pikachu | Not yet |
-| Brilliant Diamond, Shining Pearl | Tested on a PC with test saves | Not yet |
-| Sword, Shield | Not tested | Not yet |
+| Game | Reading | Saving | Restore points |
+| --- | --- | --- | --- |
+| Legends: Z-A | Tested on a console | Tested on a console: the game loads the edited save | Tested on a console |
+| Violet | Tested on a console | Tested on a console: the game loads the edited save | Tested on a console |
+| Legends: Arceus | Tested on a console | Tested on a console: the game loads the edited save | Tested on a console |
+| Let's Go Pikachu | Tested on a console | Tested on a console: the game loads the edited save | Tested on a console |
+| Scarlet, Let's Go Eevee | Same save format as Violet and Let's Go Pikachu | Not yet | Not yet |
+| Brilliant Diamond, Shining Pearl | Tested on a PC with test saves | Not yet | Not yet |
+| Sword, Shield | Not tested | Not yet | Not yet |
+
+Each console test changed a Pokémon, saved, started the game to check the change was there, then went back to the
+restore point PKForge made before saving and checked the game showed the Pokémon as it was.
 
 Writing is switched on for a game only after a console test shows that the game loads a save PKForge wrote. Until
 then, saving in that game shows a message instead.
