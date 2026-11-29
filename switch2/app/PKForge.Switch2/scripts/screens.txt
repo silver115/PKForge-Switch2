@@ -17,9 +17,8 @@ wait 1200
 page HomePage
 tap 496 386
 wait 2500
-press B
-wait 1200
-page HomePage
+# The Poképark takes about 1.6 s to open and may first show its "While you were away" note.
+back-to HomePage
 tap 635 386
 wait 1500
 press B

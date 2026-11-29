@@ -43,9 +43,10 @@ if [ -d "$build/publish/app" ]; then
     rm -rf "$build/publish/app"
     # The root certificates HTTPS trusts: Mozilla's, from the image's ca-certificates package.
     cp /etc/ssl/certs/ca-certificates.crt "$build/romfs/app/cacert.pem"
-    cp /usr/share/common-licenses/MPL-2.0 "$build/romfs/licenses/MPL-2.0.txt"
     # Lossless: optipng only re-encodes, so every image decodes to the same pixels (about 9 % smaller, 2026-11-26).
     find "$build/romfs/app" -name '*.png' -print0 | xargs -0 -P 8 -n 20 optipng -quiet -o2 > "$build/optipng.log" 2>&1 || true
+    # Identical images ship once (205 copies, 1.3 MiB, 2026-11-29); PackageFiles opens the others by aliases.tsv.
+    dotnet run "$here/romfs-tool.cs" -- dedupe "$build/romfs/app" > "$build/romfs-tool.log"
 fi
 
 if [ "$mode" = aot ]; then
@@ -82,13 +83,17 @@ if [ "$mode" = aot ]; then
     cp "$build/aot-instances/aot-instances.dll" "$build/linked/"
     aot_args=full,static,direct-icalls,direct-pinvoke-lists="$build/aot/direct-pinvokes.txt",tool-prefix=aarch64-none-elf-
     : > "$build/mono_aot.log"
+    # Each assembly's pass lists the methods it compiled; romfs-tool.cs strip zeroes their IL below.
+    mkdir -p "$build/aot/methods"
     for dll in "$build"/linked/*.dll; do
         [ "$(basename "$dll")" = aot-instances.dll ] && continue
         # Full AOT takes every trampoline from CoreLib's image; PKHeX's legality code ran out of the
         # default 4096 specific ones ("Ran out of trampolines of type 0"), so CoreLib gets bigger pools.
         pools=
         [ "$(basename "$dll")" = System.Private.CoreLib.dll ] && pools=,ntrampolines=65536,nrgctx-trampolines=16384,nimt-trampolines=2048,ngsharedvt-trampolines=8192,nftnptr-arg-trampolines=8192,nunbox-arbitrary-trampolines=1024,nrgctx-fetch-trampolines=1024
-        "$aot" --path="$build/linked" --aot="$aot_args",dedup-skip$pools "$dll" >> "$build/mono_aot.log" 2>&1
+        methods="$build/aot/methods/$(basename "$dll" .dll).txt"
+        "$aot" --path="$build/linked" --aot="$aot_args",dedup-skip$pools,trimming-eligible-methods-outfile="$methods" "$dll" \
+            >> "$build/mono_aot.log" 2>&1
     done
     # The container is compiled with every assembly given, so it sees all the code they share. Only its own image is
     # kept from this run: the others' come from the loop above.
@@ -100,6 +105,7 @@ if [ "$mode" = aot ]; then
     grep "Linking symbol:" "$build/mono_aot.log" \
         | sed "s/Linking symbol: '\([^']*\)'\./STATIC_MONO_SYM(\1);/" | awk '!seen[$0]++' > "$build/aot/mono_symbols.h"
     cp "$build"/linked/*.dll "$build/romfs/"   # the IL is still needed for metadata
+    dotnet run "$here/romfs-tool.cs" -- strip "$build/romfs" "$build/aot/methods" >> "$build/romfs-tool.log"
     make_args=AOT=1
 else
     # The fork's framework comes last, so it wins over any framework copy a package brought along.
@@ -107,6 +113,12 @@ else
     cp "$corelib/System.Private.CoreLib.dll" "$framework"/*.dll "$build/romfs/"
     make_args=
 fi
+
+# Brotli for the fonts and the assemblies, except the two Mono opens by path (main.c's pkf_preload unpacks the rest).
+# shellcheck disable=SC2046
+dotnet run "$here/romfs-tool.cs" -- compress \
+    $(ls "$build"/romfs/*.dll | grep -v -e "/$root\.dll$" -e "/System\.Private\.CoreLib\.dll$") \
+    $(ls "$build"/romfs/app/*.ttf 2>/dev/null) >> "$build/romfs-tool.log"
 
 # Clean first: the link does not depend on the Mono archives or the romfs.
 make -C "$here" clean > /dev/null

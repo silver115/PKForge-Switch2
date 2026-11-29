@@ -4,6 +4,12 @@
 //   make JIT=1         Mono's JIT, on kaiHEN's JIT memory       PKF_AOT_MODE=jit
 //   make AOT=1         full AOT (build.sh aot makes the objects) PKF_AOT_MODE=full
 //   make AOT=1 JIT=1   AOT code, with the JIT for what it lacks PKF_AOT_MODE=aot+jit
+#include <dirent.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <arpa/inet.h>
 #include <sys/stat.h>
@@ -81,6 +87,149 @@ static void* pkfhost_symbol(void* handle, const char* name, char** err, void* us
 static void* pkfhost_close(void* handle, void* user_data) { return NULL; }
 #endif
 
+// .NET's Brotli decoder (libbrotlidec.a, linked for System.IO.Compression.Native); its header does not ship.
+int BrotliDecoderDecompress(size_t encoded_size, const uint8_t* encoded, size_t* decoded_size, uint8_t* decoded);
+#define PKF_BROTLI_SUCCESS 1
+
+// build.sh ships most assemblies as /<name>.dll.br (switch2/host/romfs-tool.cs): an 8-byte little-endian length, then
+// Brotli. Unpacked into memory that Mono keeps for good, as it keeps a file it read. false: missing or damaged.
+static bool pkf_unpack_file(const char* packed_path, uint8_t** out, uint64_t* out_length) {
+    FILE* file = fopen(packed_path, "rb");
+    if (!file)
+        return false;
+    fseek(file, 0, SEEK_END);
+    long size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+    uint8_t* packed = size > 8 ? malloc((size_t)size) : NULL;
+    bool read = packed && fread(packed, 1, (size_t)size, file) == (size_t)size;
+    fclose(file);
+    uint64_t length = 0;
+    if (read)
+        memcpy(&length, packed, sizeof length);  // little-endian, as the console is
+    uint8_t* data = read && length > 0 && length <= UINT32_MAX ? malloc((size_t)length) : NULL;
+    size_t unpacked = (size_t)length;
+    bool ok = data && BrotliDecoderDecompress((size_t)size - 8, packed + 8, &unpacked, data) == PKF_BROTLI_SUCCESS
+        && unpacked == length;
+    free(packed);
+    if (!ok) {
+        free(data);
+        return false;
+    }
+    *out = data;
+    *out_length = length;
+    return true;
+}
+
+// Unpacking every assembly one after another on the UI core added 0.46 s to the start (2026-11-29), so the worker
+// cores unpack them all, largest first, while Mono starts; the preload hook waits only for one not yet done.
+typedef struct {
+    char packed_path[300];
+    long packed_size;
+    uint8_t* data;
+    uint64_t length;
+    int state;  // 0 waiting, 1 unpacked, 2 failed
+} PkfUnpack;
+
+static PkfUnpack* s_unpacks;
+static int s_unpack_count;
+static atomic_int s_unpack_next;
+static pthread_mutex_t s_unpack_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t s_unpack_done = PTHREAD_COND_INITIALIZER;
+
+static void* pkf_unpack_worker(void* unused) {
+    (void)unused;
+    pkf_place_worker_thread();
+    for (int i; (i = atomic_fetch_add(&s_unpack_next, 1)) < s_unpack_count;) {
+        PkfUnpack* job = &s_unpacks[i];
+        uint8_t* data = NULL;
+        uint64_t length = 0;
+        bool ok = pkf_unpack_file(job->packed_path, &data, &length);
+        pthread_mutex_lock(&s_unpack_lock);
+        job->data = data;
+        job->length = length;
+        job->state = ok ? 1 : 2;
+        pthread_cond_broadcast(&s_unpack_done);
+        pthread_mutex_unlock(&s_unpack_lock);
+    }
+    return NULL;
+}
+
+static int pkf_by_size_descending(const void* a, const void* b) {
+    long x = ((const PkfUnpack*)a)->packed_size, y = ((const PkfUnpack*)b)->packed_size;
+    return (x < y) - (x > y);
+}
+
+static void pkf_unpack_start(void) {
+    DIR* dir = opendir("/");
+    if (!dir)
+        return;
+    int capacity = 0;
+    for (struct dirent* entry; (entry = readdir(dir));) {
+        size_t n = strlen(entry->d_name);
+        if (n <= 7 || n >= sizeof s_unpacks[0].packed_path - 1 || strcmp(entry->d_name + n - 7, ".dll.br") != 0)
+            continue;
+        if (s_unpack_count == capacity) {
+            PkfUnpack* grown = realloc(s_unpacks, (size_t)(capacity = capacity ? capacity * 2 : 64) * sizeof *s_unpacks);
+            if (!grown)
+                break;
+            s_unpacks = grown;
+        }
+        PkfUnpack* job = &s_unpacks[s_unpack_count++];
+        memset(job, 0, sizeof *job);
+        snprintf(job->packed_path, sizeof job->packed_path, "/%s", entry->d_name);
+        struct stat info;
+        job->packed_size = stat(job->packed_path, &info) == 0 ? (long)info.st_size : 0;
+    }
+    closedir(dir);
+    qsort(s_unpacks, (size_t)s_unpack_count, sizeof *s_unpacks, pkf_by_size_descending);
+    int workers = __builtin_popcountll(pkf_core_mask()) - 1;
+    for (int i = 0; i < (workers > 0 ? workers : 1); i++) {
+        pthread_t thread;
+        if (pthread_create(&thread, NULL, pkf_unpack_worker, NULL) == 0)
+            pthread_detach(thread);
+    }
+    io_debugf("Unpacking %d assemblies on %d worker cores", s_unpack_count, workers);
+}
+
+static MonoAssembly* pkf_open_packed(const char* path) {
+    char packed_path[310];
+    snprintf(packed_path, sizeof packed_path, "%s.br", path);
+    u64 start = pkf_ms_since_main();
+    uint8_t* data = NULL;
+    uint64_t length = 0;
+    bool ok = false;
+    PkfUnpack* job = NULL;
+    for (int i = 0; i < s_unpack_count && !job; i++)
+        if (strcmp(s_unpacks[i].packed_path, packed_path) == 0)
+            job = &s_unpacks[i];
+    if (job) {
+        pthread_mutex_lock(&s_unpack_lock);
+        while (job->state == 0)
+            pthread_cond_wait(&s_unpack_done, &s_unpack_lock);
+        ok = job->state == 1;
+        data = job->data;
+        length = job->length;
+        pthread_mutex_unlock(&s_unpack_lock);
+    } else {
+        ok = pkf_unpack_file(packed_path, &data, &length);
+    }
+    if (!ok) {
+        if (job || access(packed_path, F_OK) == 0)
+            io_debugf("Could not unpack %s", packed_path);
+        return NULL;
+    }
+    MonoImageOpenStatus status;
+    MonoImage* image = mono_image_open_from_data_with_name((char*)data, (uint32_t)length, 0, &status, 0, path);
+    if (!image) {
+        free(data);
+        io_debugf("Unpacked %s is not an assembly (%d)", packed_path, (int)status);
+        return NULL;
+    }
+    MonoAssembly* assembly = mono_assembly_load_from_full(image, path, &status, 0);
+    io_debugf("Unpacked %s: %u bytes, waited %llu ms", path, (unsigned)length, (unsigned long long)(pkf_ms_since_main() - start));
+    return assembly;
+}
+
 // Finds an assembly as /<name>.dll in romfs. Full AOT loads every assembly a module references while CoreLib's
 // own module loads, inside mono_jit_init: before Mono installs its default search (mono_runtime_init) and before
 // managed code can run, so without this hook Mono falls back to managed resolution there and the process dies.
@@ -98,10 +247,10 @@ static MonoAssembly* pkf_preload(MonoAssemblyName* aname, char** assemblies_path
         return NULL;  // CoreLib has its own path; satellite assemblies do not ship
     char path[300];
     snprintf(path, sizeof path, "/%s.dll", name);
-    if (access(path, F_OK) != 0)
-        return NULL;
     MonoImageOpenStatus status;
-    return mono_assembly_open(path, &status);
+    if (access(path, F_OK) == 0)
+        return mono_assembly_open(path, &status);
+    return pkf_open_packed(path);
 }
 
 // Each managed thread Mono starts (the thread pool, tasks, timers) leaves the UI thread's core: libnx starts every
@@ -183,6 +332,7 @@ int main(int argc, char* argv[])
 #endif
     mono_install_assembly_preload_hook(pkf_preload, NULL);
     io_debugf("UI thread on core %d", pkf_claim_ui_core());
+    pkf_unpack_start();
     mono_profiler_set_thread_started_callback(mono_profiler_create(NULL), pkf_thread_started);
 
     io_debugf("Starting Mono");

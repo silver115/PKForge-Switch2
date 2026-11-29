@@ -42,7 +42,7 @@ try
     var roots = File.ReadAllBytes("/app/cacert.pem");
     runner = AppHost.Start((IHostBackend?)scripted ?? backend, new NativeConsoleSaveHost(),
         new LitePaths("sdmc:/switch/PKForge/data", "sdmc:/switch/PKForge/cache", "sdmc:/switch/PKForge/data/preferences.json"),
-        name => File.OpenRead("/app/" + name), new NativeMusicOutput(), host => NativeTlsStream.Connect(host, roots));
+        new PackageFiles("/app").Open, new NativeMusicOutput(), host => NativeTlsStream.Connect(host, roots));
     runner.Profiling = true;  // phase 1 builds find slow screens: frame.<Page>.draws and .dirt below
     // Composition draws in bands on every core the process has; the host gave the UI thread the lowest one.
     var mask = NativeSystem.CoreMask();

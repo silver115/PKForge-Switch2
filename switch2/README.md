@@ -49,7 +49,8 @@ dotnet run --project tools/PKForge.Switch2.Headless -- --saves <dir> --data <dir
 4. Otherwise, copy `sdmc:/switch/PKForge/logs/*` into `switch2/findings/inbox/`. Git ignores that folder because the
    logs hold account IDs.
 
-Phase 2 builds write console saves of Legends: Z-A only, after copying the original to
+Builds write console saves of Legends: Z-A, Violet, Legends: Arceus and Let's Go Pikachu
+(`ConsoleWritableTitles`), each after a console test, and copy the original to
 `sdmc:/switch/PKForge/save-backups/`. `--backup-saves` copies every Pokémon save there, and
 `switch2/toolchain/pull-backups.py` downloads the newest copy and checks it.
 

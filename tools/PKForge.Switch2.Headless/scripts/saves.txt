@@ -1,4 +1,4 @@
-# Home, then the Saves section through its tool tile, then back to Home with B.
+# Home, then the Saves section through its tool tile, then back to Home with B, twice: by hand, then by back-to.
 wait 3000
 page HomePage
 expect Shining Pearl
@@ -13,3 +13,7 @@ shot saves
 press B
 wait 1500
 page HomePage
+tap 218 386
+wait 2500
+page SaveLibraryPage
+back-to HomePage

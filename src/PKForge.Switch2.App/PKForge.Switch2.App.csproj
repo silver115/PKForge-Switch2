@@ -51,6 +51,8 @@
   <!-- Mystery-gift packs newer than the Android app's (Switch2/Events/SOURCE.md), in place of its copies. -->
   <ItemGroup>
     <Content Remove="../PKForge.App/Resources/Events/*.bin.gz" />
+    <!-- The Bad Apple easter egg plays without its song on the Switch (BadAppleEgg.StartSongAsync is Android-only). -->
+    <Content Remove="../PKForge.App/Resources/BadApple/audio.m4a" />
     <Content Include="Switch2/Events/*.bin.gz" Link="app/events/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

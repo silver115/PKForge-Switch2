@@ -152,6 +152,16 @@ public static class ScriptRunner
                     : []);
             case "page":
                 return WaitFor(runner, () => runner.CurrentPageName == parts[1]) ? null : $"the page is {runner.CurrentPageName}, not {parts[1]}";
+            case "back-to":
+                // B until the page shows, for screens that open slowly or put a note of their own up first (the Poképark).
+                for (var presses = 0; presses < 6 && runner.CurrentPageName != parts[1]; presses++)
+                {
+                    backend.Held |= Buttons["B"];
+                    runner.RunFrame();
+                    backend.Held &= ~Buttons["B"];
+                    Frames(runner, backend, 1200);
+                }
+                return runner.CurrentPageName == parts[1] ? null : $"six B presses left the page at {runner.CurrentPageName}, not {parts[1]}";
             case "tree":
                 if (runner.CurrentPage is { } shown)
                     PrintTree(shown, 0);
