@@ -26,7 +26,7 @@ Let's Go Pikachu, and each of these was read, saved, loaded in the game and rest
 
 - A Switch 2 running [kaiHEN](https://github.com/ouncebrew/kaihen), with the homebrew menu (hbmenu). Tested on
   firmware 23.0.1.
-- About 250 MB free on the SD card: the app is 223 MB, and its save backups need room too.
+- About 210 MB free on the SD card: the app is 185 MB, and its save backups need room too.
 - Touch works in handheld mode. Docked mode has not been tested.
 - An internet connection is optional. PKForge uses it only for [gift updates](#mystery-gifts).
 
@@ -133,8 +133,8 @@ publicly.
 ## Source code
 
 The port's source is on the [`source`](https://github.com/silver115/PKForge-Switch2/tree/source) branch, and each
-release names the tag it was built from (v0.4.1:
-[`switch2-v0.4.1`](https://github.com/silver115/PKForge-Switch2/tree/switch2-v0.4.1)). It is PKForge with the Switch 2
+release names the tag it was built from (v0.4.2:
+[`switch2-v0.4.2`](https://github.com/silver115/PKForge-Switch2/tree/switch2-v0.4.2)). It is PKForge with the Switch 2
 work added in `switch2/`, `src/PKForge.MauiLite/` and `src/PKForge.Switch2.*`. Three PKHeX commits it needs are in
 `switch2/patches/pkhex`.
 [`switch2/README.md`](https://github.com/silver115/PKForge-Switch2/blob/source/switch2/README.md) explains how to build
