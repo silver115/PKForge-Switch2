@@ -12,6 +12,15 @@ Violet, Legends: Arceus and Let's Go Pikachu; the [games table](#games) shows wh
 > Account banned. PKForge refuses to save a Pokémon that PKHeX calls illegal unless you turn on HaX mode, but no save
 > editor can promise that an account will never be banned. Back up your saves before you edit, and keep edited Pokémon offline.
 
+## Screenshots
+
+| | |
+| --- | --- |
+| ![The Saves list: Legends: Arceus, Legends: Z-A, Let's Go Pikachu and Violet, read from the console](screenshots/saves.png) | ![The Mystery Gift gallery for Legends: Z-A, with Shiny Xerneas marked as received](screenshots/mystery-gift.png) |
+| The saves on the console, for every user on it | The Mystery Gift gallery; a check mark means the gift is already in your boxes |
+| ![Restore points for a Let's Go Pikachu save](screenshots/restore-points.png) | ![The Poképark, with a Pidgeotto](screenshots/pokepark.png) |
+| A restore point before every change | The Poképark |
+
 ## Requirements
 
 - A Switch 2 running [kaiHEN](https://github.com/ouncebrew/kaihen), with the homebrew menu (hbmenu). Tested on
