@@ -6,7 +6,8 @@ This is [PKForge](https://github.com/sofianeelhor/PKForge), the Pokémon save ed
 Switch 2 homebrew under kaiHEN. It opens the Pokémon saves stored on the console itself, so there is nothing to export
 first, and you edit them with the touch screen or a controller. It saves to Legends: Z-A, Violet, Legends: Arceus and
 Let's Go Pikachu, and each of these was read, saved, loaded in the game and restored on a Switch 2 (see the
-[games table](#games)).
+[games table](#games)). It draws with the console's GPU, so it looks and moves like PKForge on Android: the Poképark
+runs at about 100 fps.
 
 > [!WARNING]
 > Editing a save can go wrong, and using edited Pokémon online (trades, battles, Pokémon HOME) can get your Nintendo
@@ -26,7 +27,7 @@ Let's Go Pikachu, and each of these was read, saved, loaded in the game and rest
 
 - A Switch 2 running [kaiHEN](https://github.com/ouncebrew/kaihen), with the homebrew menu (hbmenu). Tested on
   firmware 23.0.1.
-- About 210 MB free on the SD card: the app is 185 MB, and its save backups need room too.
+- About 230 MB free on the SD card: the app is 205 MB, and its save backups need room too.
 - Touch works in handheld mode. Docked mode has not been tested.
 - An internet connection is optional. PKForge uses it only for [gift updates](#mystery-gifts).
 
@@ -75,6 +76,13 @@ PKForge plays your own music in the background. Copy MP3, FLAC, WAV or OGG files
 (an album can keep its own subfolder), then open Settings, Look and feel, Music, and choose **Add music files**. Menus,
 Home, the boxes, the Bank and Poképark can each have their own music, and it fades from one to the next.
 
+## Files on the SD card
+
+The console has no share sheet and no system file picker, so PKForge uses its own folder. **Export all PKForge data**
+(Settings) and other shares are saved to `sdmc:/switch/PKForge/shared/`. To import data, a QR image, an e-Reader card
+or a Mystery Gift file, copy it into `sdmc:/switch/PKForge/` first; PKForge then lists it when you pick a file. The save
+backups are never offered, and picked files are only read.
+
 ## Mystery Gifts
 
 Open a game's boxes, press **Y** and choose **Mystery Gift gallery** to put a gift into the box. A card shows as
@@ -122,7 +130,8 @@ then, saving in that game shows a message instead.
 ## Limitations
 
 - Every screen and tool has been opened without errors, on a PC test build and on a Switch 2.
-- Apart from the gift updates, no internet features yet: no update check, no sprite downloads and no QR import.
+- Apart from the gift updates, no internet features yet: no update check, no park weather and no community boxes.
+- If the GPU cannot start, PKForge draws on the CPU instead, which is slower and has no page animations.
 
 ## Reporting problems
 
@@ -133,8 +142,8 @@ publicly.
 ## Source code
 
 The port's source is on the [`source`](https://github.com/silver115/PKForge-Switch2/tree/source) branch, and each
-release names the tag it was built from (v0.4.2:
-[`switch2-v0.4.2`](https://github.com/silver115/PKForge-Switch2/tree/switch2-v0.4.2)). It is PKForge with the Switch 2
+release names the tag it was built from (v0.5.0:
+[`switch2-v0.5.0`](https://github.com/silver115/PKForge-Switch2/tree/switch2-v0.5.0)). It is PKForge with the Switch 2
 work added in `switch2/`, `src/PKForge.MauiLite/` and `src/PKForge.Switch2.*`. Three PKHeX commits it needs are in
 `switch2/patches/pkhex`.
 [`switch2/README.md`](https://github.com/silver115/PKForge-Switch2/blob/source/switch2/README.md) explains how to build
@@ -148,7 +157,8 @@ it.
   [PKHeX-Plugins](https://github.com/santacrab2/PKHeX-Plugins) for legality fixes.
 - [mono-nx](https://github.com/exelix11/mono-nx) by exelix11, which runs .NET on the console.
 - [kaiHEN](https://github.com/ouncebrew/kaihen) and the libounce toolchain by ouncebrew.
-- SkiaSharp, which draws every screen.
+- SkiaSharp, which draws every screen, and [OunceVK](https://github.com/ouncebrew/ouncevk) by ouncebrew, which lets
+  it draw on the console's GPU.
 - [Project Pokémon's EventsGallery](https://github.com/projectpokemon/EventsGallery), for the Mystery Gift cards.
 - [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), for the gift updates' HTTPS.
 
