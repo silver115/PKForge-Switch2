@@ -181,10 +181,11 @@ namespace Microsoft.Maui.ApplicationModel.DataTransfer
         Task RequestAsync(ShareMultipleFilesRequest request);
     }
 
-    /// <summary>MAUI's share sheet. The Switch 2 has none, so a share request does nothing.</summary>
+    /// <summary>MAUI's share sheet. The default does nothing; the Switch 2 app, which has no share sheet, sets one that
+    /// keeps the file in PKForge's folder on the SD card.</summary>
     public static class Share
     {
-        public static IShare Default { get; } = new NoShare();
+        public static IShare Default { get; set; } = new NoShare();
 
         public static Task RequestAsync(string text) => Default.RequestAsync(new ShareTextRequest(text));
         public static Task RequestAsync(string text, string title) => Default.RequestAsync(new ShareTextRequest(text, title));
@@ -239,10 +240,10 @@ namespace Microsoft.Maui.Devices
         void Perform(HapticFeedbackType type);
     }
 
-    /// <summary>MAUI's haptic feedback. The app does not vibrate the Joy-Con, so this does nothing.</summary>
+    /// <summary>MAUI's haptic feedback. The default does nothing; the Switch 2 app sets one that rumbles the controller.</summary>
     public static class HapticFeedback
     {
-        public static IHapticFeedback Default { get; } = new NoHaptics();
+        public static IHapticFeedback Default { get; set; } = new NoHaptics();
 
         public static void Perform(HapticFeedbackType type = HapticFeedbackType.Click) => Default.Perform(type);
 

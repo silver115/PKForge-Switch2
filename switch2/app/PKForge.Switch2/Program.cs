@@ -32,14 +32,33 @@ var saved = new HashSet<string>();
 var firstShown = new Dictionary<string, TimeSpan>();
 var homeShown = false;
 LiteRunner? runner = null;
-NativeVideo.Open(1920, 1080);
-var backend = new ConsoleBackend();
+// The GPU draws unless it fails to start or the SD card has the file cpu-drawing (for troubleshooting).
+// Tests of the fallback: a gpu-fail file saying "egl" or "context" makes the GPU start fail halfway at that step.
+var gpuFail = File.Exists("sdmc:/switch/PKForge/gpu-fail") ? File.ReadAllText("sdmc:/switch/PKForge/gpu-fail").Trim() : "";
+var (drawing, gpu) = DrawingChoice.Pick(File.Exists("sdmc:/switch/PKForge/cpu-drawing"),
+    tryGpu => (NativeVideo.Open(1920, 1080, tryGpu, out var why, failAfterWindow: gpuFail == "egl"), why),
+    () => gpuFail == "context" ? (null, "forced by gpu-fail") : GpuFrames.Start(new SKSizeI(1920, 1080)),
+    () =>
+    {
+        NativeVideo.Close();
+        NativeVideo.Open(1920, 1080, false, out _);
+    });
+results.Write("env.drawing", drawing);
+// Page changes animate only on the GPU: full-screen fades cost too much on the CPU.
+PageTransitions.Enabled = gpu is not null;
+var backend = new ConsoleBackend(gpu);
 // netload.py --script <name>: a test script from romfs drives the app in place of the person, then the app quits.
 var script = args.SkipWhile(arg => arg != "--script").Skip(1).FirstOrDefault();
 var scripted = script is null ? null : new ScriptedBackend(backend);
 try
 {
     var roots = File.ReadAllBytes("/app/cacert.pem");
+    // Before anything asks Skia for a face: the console has no font folder.
+    ConsoleFonts.Install(new PackageFiles("/app").Open, new NativeConsoleFonts());
+    // The park's screensaver keeps the console awake; haptic taps rumble the controller.
+    Microsoft.Maui.Devices.DeviceDisplay.Current = new ConsoleDisplay(NativeDevice.KeepAwake, Microsoft.Maui.Devices.DeviceDisplay.Current);
+    Microsoft.Maui.Devices.HapticFeedback.Default = new ConsoleHaptics(NativeDevice.Rumble, Task.Delay);
+    results.Write("fonts.fallback", string.Join(" ", "한中⚠".Select(c => $"{c}:{SKFontManager.Default.MatchCharacter(c)?.FamilyName ?? "none"}")));
     runner = AppHost.Start((IHostBackend?)scripted ?? backend, new NativeConsoleSaveHost(),
         new LitePaths("sdmc:/switch/PKForge/data", "sdmc:/switch/PKForge/cache", "sdmc:/switch/PKForge/data/preferences.json"),
         new PackageFiles("/app").Open, new NativeMusicOutput(), host => NativeTlsStream.Connect(host, roots));
@@ -47,7 +66,7 @@ try
     // Composition draws in bands on every core the process has; the host gave the UI thread the lowest one.
     var mask = NativeSystem.CoreMask();
     int[] cores = [.. Enumerable.Range(0, 64).Where(core => (mask >> core & 1) != 0)];
-    if (cores.Length > 1)
+    if (cores.Length > 1 && gpu is null)
         runner.Bands = new DrawBands(cores, NativeSystem.PinThread);
     results.Write("env.draw_bands", (runner.Bands?.Count ?? 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
     runner.Presented += (page, frame) =>
@@ -85,6 +104,8 @@ finally
     NativeTlsStream.Cancel();      // and so does the gift update's
     PKForge.App.Services.GiftUpdates.Wait(TimeSpan.FromSeconds(5));
     results.Write("gifts.update", PKForge.App.Services.GiftUpdates.Status);
+    if (gpu is not null)
+        results.Write("gpu.cache_mb", (gpu.CacheUsage / 1048576.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
     backend.Dispose();
     if (runner is not null)
         foreach (var (page, open) in runner.Frames.Opens)
@@ -120,9 +141,9 @@ static string PartsText(FrameParts parts) => string.Create(System.Globalization.
     $"loop {parts.LoopMs:0.0} layout {parts.LayoutMs:0.0} draw {parts.RenderMs:0.0} (paint {parts.PaintMs:0.0}) present {parts.PresentMs:0.0}");
 
 // The frame is copied at once and encoded off the UI thread: encoding 1080p on the console's CPU takes a while.
-static void SaveScreen(string page, SKPixmap frame)
+static void SaveScreen(string page, SKSurface frame)
 {
-    var copy = new SKBitmap(frame.Info);
+    var copy = new SKBitmap(new SKImageInfo(1920, 1080, SKColorType.Rgba8888, SKAlphaType.Premul));
     frame.ReadPixels(copy.Info, copy.GetPixels(), copy.RowBytes, 0, 0);
     _ = Task.Run(() =>
     {

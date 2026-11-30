@@ -3,6 +3,7 @@
 #include <stdalign.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <kaihen.h>
 #include <switch2/memory/heap.h>
@@ -106,10 +107,31 @@ static void pkf_crash_log_clean_exit(void) {
     unlink(g_crash_path);
 }
 
+// <dir>/exit-trace.txt: one line per shutdown step, each written and closed at once, so after an "An error
+// occurred" at quit (seen once on 2026-11-30, GPU build, no CPU fault) its last line is the last step that finished.
+static char g_trace_path[320];
+
+void pkf_exit_mark(const char* step) {
+    if (!g_trace_path[0]) return;
+    int fd = open(g_trace_path, O_WRONLY | O_CREAT | O_APPEND, 0666);
+    if (fd < 0) return;
+    write(fd, step, strlen(step));
+    write(fd, "\n", 1);
+    close(fd);
+}
+
+static void exit_mark_atexit(void) { pkf_exit_mark("atexit: the GPU driver's exit handlers are done"); }
+
+// libnx calls this after the atexit handlers, before it closes the system services.
+void userAppExit(void) { pkf_exit_mark("libnx: closing services"); }
+
 void pkf_install_crash_log(const char* dir) {
     snprintf(g_crash_path, sizeof g_crash_path, "%s/crash-pending.txt", dir);
     g_crash_fd = open(g_crash_path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (g_crash_fd >= 0) atexit(pkf_crash_log_clean_exit);
+    snprintf(g_trace_path, sizeof g_trace_path, "%s/exit-trace.txt", dir);
+    close(open(g_trace_path, O_WRONLY | O_CREAT | O_TRUNC, 0666));
+    atexit(exit_mark_atexit);
 }
 
 void __libnx_exception_handler(ThreadExceptionDump* ctx) {

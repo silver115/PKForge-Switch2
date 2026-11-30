@@ -61,12 +61,14 @@ namespace PKForge.MauiLite
         public static Task Run(uint length, Easing? easing, Action<double> step)
         {
             var done = new TaskCompletionSource<bool>();
-            var timer = UiLoop.Current.CreateTimer();
-            var clock = System.Diagnostics.Stopwatch.StartNew();
+            // The loop's frame time, not a stopwatch: every tween in a frame moves the same step, and tests can step it.
+            var loop = UiLoop.Current;
+            var timer = loop.CreateTimer();
+            var start = loop.Now;
             timer.Interval = TimeSpan.Zero;
             timer.Tick += (_, _) =>
             {
-                var t = length == 0 ? 1 : Math.Min(1, clock.Elapsed.TotalMilliseconds / length);
+                var t = length == 0 ? 1 : Math.Min(1, (loop.Now - start).TotalMilliseconds / length);
                 step((easing ?? Easing.Linear).Ease(t));
                 if (t < 1)
                     return;

@@ -43,6 +43,9 @@ public static class AppHost
         Preferences.Default.Set("setup_complete", true);
         var runner = new LiteRunner(MauiProgram.CreateMauiApp(), backend);
         var services = IPlatformApplication.Current!.Services;
+        // No share sheet or system picker on the console: both go through PKForge's folder on the SD card.
+        Microsoft.Maui.ApplicationModel.DataTransfer.Share.Default = new SdShare(root, () => runner.CurrentPage);
+        Microsoft.Maui.Storage.FilePicker.Default = new SdFilePicker(root, () => runner.CurrentPage);
         var pad = new PadMapping(services.GetService<GamepadRouter>, SystemBack);
         runner.Pad = pad.Update;
         var seedFlag = Path.Combine(Path.GetDirectoryName(paths.AppData.TrimEnd('/', '\\'))!, SeedFlagName);

@@ -107,7 +107,7 @@ namespace Microsoft.Maui.Devices
     /// <summary>The Switch 2's one screen: 1920×1080 pixels at MauiLite's density, in both handheld and docked mode.</summary>
     public static class DeviceDisplay
     {
-        public static IDeviceDisplay Current { get; } = new LiteDisplay();
+        public static IDeviceDisplay Current { get; set; } = new LiteDisplay();
 
         public static DisplayInfo MainDisplayInfo => Current.MainDisplayInfo;
 
@@ -121,7 +121,7 @@ namespace Microsoft.Maui.Devices
         {
             public DisplayInfo MainDisplayInfo => new(1920, 1080, Display.Density, DisplayOrientation.Landscape, DisplayRotation.Rotation0, 60);
 
-            // The console keeps the screen on while an application runs.
+            // Only stored; the Switch 2 app sets a display that tells the console (the console otherwise dims and sleeps).
             public bool KeepScreenOn { get; set; }
         }
     }

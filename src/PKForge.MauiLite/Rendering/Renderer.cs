@@ -58,9 +58,10 @@ public sealed class Renderer
     public IReadOnlyList<SKRectI> Render(VisualElement root, SKSurface frame, bool full = false)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        if (Bands is not { } bands)
-            return Render(root, frame.Canvas, full);
         using var pixmap = frame.PeekPixels();
+        // A GPU frame has no pixels here, so it is drawn in one piece.
+        if (Bands is not { } bands || pixmap is null)
+            return Render(root, frame.Canvas, full);
         var info = pixmap.Info;
         var areas = Prepare(root, SKRectI.Create(info.Width, info.Height), full);
         if (areas.Count == 0)

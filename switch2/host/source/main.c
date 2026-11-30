@@ -356,10 +356,14 @@ int main(int argc, char* argv[])
     int code = mono_jit_exec(domain, assembly, monoargc, monoargs);
     io_debugf("Main returned %d", code);
 
+    pkf_exit_mark("main: Mono returned");
     mono_jit_cleanup(domain);
+    pkf_exit_mark("main: Mono cleaned up");
     romfsExit();
     if (g_send_report && __nxlink_host.s_addr)
         pkf_send_report();
+    pkf_exit_mark("main: report sent or skipped");
     application_terminate();
+    pkf_exit_mark("main: terminated, running the exit handlers");
     return code;
 }

@@ -7,6 +7,9 @@ using Google.Android.Material.Button;
 using Microsoft.Maui.Handlers;
 using Microsoft.Maui.Platform;
 using AColor = Android.Graphics.Color;
+#elif SWITCH2
+using SkiaSharp;
+using SkiaSharp.Views.Maui;
 #endif
 
 namespace PKForge.App.Views;
@@ -53,6 +56,9 @@ public static class CapsuleSkin
         state.Focused = focused;
         button.Handler?.UpdateValue(nameof(Button.Background));
         button.Handler?.UpdateValue(nameof(Button.Padding));
+#if SWITCH2
+        button.RefreshSkin();
+#endif
     }
 
 #if ANDROID
@@ -239,5 +245,108 @@ public static class CapsuleSkin
         var drop = (int)Math.Round(Dp(native, Drop + (state.Focused ? 1 : 0)));
         native.SetPadding((int)Dp(native, p.Left), (int)Dp(native, p.Top), (int)Dp(native, p.Right), (int)Dp(native, p.Bottom) + drop);
     }
+#elif SWITCH2
+    // Icons decoded once per name, tint, size and theme, as the Android skin's bitmaps are.
+    // The CPU path paints a button that crosses a band edge on two threads at once.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SKImage> Icons = new(StringComparer.Ordinal);
+
+    /// <summary>Dresses skinned buttons on the Switch (called from MauiProgram). MauiLite draws with Skia, so the
+    /// Android layers above are painted here with the same layers, sizes and colours.</summary>
+    public static void Register() => Button.Skin = new SwitchSkin();
+
+    private sealed class SwitchSkin : IButtonSkin
+    {
+        // The Android skin's padding: the drop under the body, and the icon with its 6 dp gap before the text.
+        public Size Extra(Button button) => !States.TryGetValue(button, out var state)
+            ? Size.Zero
+            : new Size(state.Icon is null ? 0 : button.FontSize + 3 + 6, Drop + (state.Focused ? 1 : 0));
+
+        public ButtonSkinParts? Paint(Button button, SKCanvas canvas, SKSize size, float scale)
+        {
+            if (!States.TryGetValue(button, out var state)) return null;
+            float Dp(double dp) => (float)(dp * scale);
+            var enabled = button.IsEnabled;
+            var body = button.BackgroundColor ?? UiTokens.ButtonTop;
+            var edge = button.BorderColor ?? UiTokens.ButtonEdge;
+            if (!enabled)
+            {
+                body = Color.FromRgba((body.Red + Grey(body)) / 2 * 0.8f, (body.Green + Grey(body)) / 2 * 0.8f,
+                    (body.Blue + Grey(body)) / 2 * 0.8f, 1f);
+                edge = UiTokens.ButtonEdge.WithAlpha(0.5f);
+            }
+            var radius = Dp(button.CornerRadius >= 0 ? button.CornerRadius : UiTokens.ControlRadius);
+            var stroke = Math.Max(1, MathF.Round(Dp(button.BorderWidth > 0 ? button.BorderWidth : UiTokens.ControlEdge)));
+            var drop = MathF.Round(Dp(Drop + (state.Focused ? 1 : 0)));
+            var hair = Math.Max(1, MathF.Round(Dp(1)));
+            var pressed = button.IsPressed;
+            var sink = pressed ? drop : 0;
+            var top = pressed ? Shade(body, -0.02f) : Shade(body, enabled ? 0.16f : 0.03f);
+            var bottom = pressed ? Shade(body, -0.12f) : Shade(body, -0.14f);
+            using var paint = new SKPaint { IsAntialias = true };
+            // Shadow: the full box, peeking out below the body by drop.
+            paint.Color = UiTokens.PanelShadow.WithAlpha(enabled ? 0.9f : 0.45f).ToSKColor();
+            canvas.DrawRoundRect(SKRect.Create(size), radius, radius, paint);
+            // Body: sits drop above the bottom at rest; pressed, sunk onto the shadow. The edge is inside its bounds.
+            var fill = new SKRect(0, sink, size.Width, size.Height - (drop - sink));
+            using (var gradient = SKShader.CreateLinearGradient(new SKPoint(0, fill.Top), new SKPoint(0, fill.Bottom),
+                       [top.ToSKColor(), bottom.ToSKColor()], SKShaderTileMode.Clamp))
+            {
+                paint.Shader = gradient;
+                canvas.DrawRoundRect(fill, radius, radius, paint);
+                paint.Shader = null;
+            }
+            var rim = fill;
+            rim.Inflate(-stroke / 2, -stroke / 2);
+            paint.Style = SKPaintStyle.Stroke;
+            paint.StrokeWidth = stroke;
+            paint.Color = edge.ToSKColor();
+            canvas.DrawRoundRect(rim, Math.Max(0, radius - stroke / 2), Math.Max(0, radius - stroke / 2), paint);
+            paint.Style = SKPaintStyle.Fill;
+            // 1 px top light just inside the edge.
+            paint.Color = UiTokens.Bright.WithAlpha(pressed || !enabled ? 0.06f : state.Primary ? 0.34f : 0.22f).ToSKColor();
+            canvas.DrawRect(new SKRect(stroke + radius / 2, sink + stroke, size.Width - stroke - radius / 2, sink + stroke + hair), paint);
+            // Accent strip: the leading edge inside the stroke (secondary signal buttons).
+            if (state.Strip is { } strip && !state.Focused)
+            {
+                var inner = Math.Max(0, radius - stroke);
+                using var corners = new SKRoundRect();
+                corners.SetRectRadii(new SKRect(stroke, sink + stroke, stroke + Dp(3), size.Height - (drop - sink) - stroke),
+                    [new SKPoint(inner, inner), SKPoint.Empty, SKPoint.Empty, new SKPoint(inner, inner)]);
+                paint.Color = (enabled ? strip : strip.WithAlpha(0.35f)).ToSKColor();
+                canvas.DrawRoundRect(corners, paint);
+            }
+            return new ButtonSkinParts(
+                Drop: drop,
+                TextOpacity: enabled ? 1 : 0.45f,
+                TextShadow: enabled ? UiTokens.PanelShadow.WithAlpha(0.8f).ToSKColor() : null,
+                ShadowOffset: hair,
+                Icon: IconFor(button, state, Dp(button.FontSize + 3)),
+                IconSize: MathF.Round(Dp(button.FontSize + 3)),
+                IconGap: Dp(6));
+        }
+
+        private static SKImage? IconFor(Button button, State state, float size)
+        {
+            if (state.Icon is not { } icon) return null;
+            var neutral = button.BackgroundColor is null || Near(button.BackgroundColor, UiTokens.ButtonTop);
+            var tint = neutral && !state.Focused ? PksmIcons.Cyan : PksmIcons.White;
+            var key = $"{icon}|{tint}|{MathF.Round(size)}|{ColorTheme.Version}";
+            try
+            {
+                return Icons.GetOrAdd(key, _ => SKImage.FromEncodedData(PksmIcons.GetPng(icon, tint)));
+            }
+            catch { return null; /* icon is decoration; never fail the button */ }
+        }
+    }
+
+    // The Android part's colour helpers, which sit inside its #if ANDROID.
+    private static bool Near(Color a, Color b) =>
+        Math.Abs(a.Red - b.Red) < 0.01f && Math.Abs(a.Green - b.Green) < 0.01f && Math.Abs(a.Blue - b.Blue) < 0.01f;
+
+    private static Color Shade(Color c, float t) => t >= 0
+        ? new Color(c.Red + (1 - c.Red) * t, c.Green + (1 - c.Green) * t, c.Blue + (1 - c.Blue) * t, c.Alpha)
+        : new Color(c.Red * (1 + t), c.Green * (1 + t), c.Blue * (1 + t), c.Alpha);
+
+    private static float Grey(Color c) => c.Red * 0.3f + c.Green * 0.59f + c.Blue * 0.11f;
 #endif
 }

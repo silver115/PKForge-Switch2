@@ -24,11 +24,11 @@ public class InputTests
         public Pointer Release(double x, double y) => Send(PointerAction.Released, x, y);
         public Pointer Tap(double x, double y) => Press(x, y).Release(x, y);
 
-        Pointer Send(PointerAction action, double x, double y)
+        public Pointer Send(PointerAction action, double x, double y, long id = 1)
         {
             LayoutPass.Run(root, Screen);
             _now += TimeSpan.FromMilliseconds(500);
-            _input.Handle(root, new PointerEvent(action, 1, new Point(x, y)), _now);
+            _input.Handle(root, new PointerEvent(action, id, new Point(x, y)), _now);
             return this;
         }
     }
@@ -198,6 +198,34 @@ public class InputTests
 
         Assert.Equal(new SKPoint(15, 15), Assert.Single(events).Location);
         Assert.Equal(SKTouchAction.Pressed, events[0].ActionType);
+    }
+
+    // A second finger goes to the canvas the first one is on, with its own id: the Poképark pinches with two.
+    [Fact]
+    public void SecondFingerReachesTheCanvas()
+    {
+        var (canvas, events) = TouchCanvas(handle: true);
+        new Pointer(new Grid { canvas })
+            .Send(PointerAction.Pressed, 110, 60, 1)
+            .Send(PointerAction.Pressed, 200, 100, 2)
+            .Send(PointerAction.Moved, 210, 100, 2)
+            .Send(PointerAction.Released, 210, 100, 2)
+            .Send(PointerAction.Released, 110, 60, 1);
+        Assert.Equal([(SKTouchAction.Pressed, 1L), (SKTouchAction.Pressed, 2L), (SKTouchAction.Moved, 2L),
+            (SKTouchAction.Released, 2L), (SKTouchAction.Released, 1L)], events.Select(e => (e.ActionType, e.Id)));
+    }
+
+    // Anywhere else, taps and scrolls follow the first finger only.
+    [Fact]
+    public void SecondFingerOffCanvasIsIgnored()
+    {
+        var (view, taps) = Tappable("box", []);
+        new Pointer(new Grid { Place(view, 0, 0, 100, 100) })
+            .Press(50, 50)
+            .Send(PointerAction.Pressed, 300, 300, 2)
+            .Send(PointerAction.Released, 300, 300, 2)
+            .Release(50, 50);
+        Assert.Equal(["box"], taps);
     }
 
     [Fact]

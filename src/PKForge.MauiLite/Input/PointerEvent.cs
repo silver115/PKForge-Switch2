@@ -29,7 +29,11 @@ public interface IHostBackend
     PadState PollPad();
 
     /// <summary>Shows a frame. Called only after a frame drew something.</summary>
-    void Present(SKPixmap frame);
+    void Present(SKSurface frame);
+
+    /// <summary>The surface frames are drawn into, made once: raster on the CPU, texture-backed on the GPU. It keeps
+    /// the last frame's pixels, since only changed areas are drawn again.</summary>
+    SKSurface CreateFrame();
 
     /// <summary>Paces a frame that drew nothing to the display rate.</summary>
     void WaitForNextFrame();

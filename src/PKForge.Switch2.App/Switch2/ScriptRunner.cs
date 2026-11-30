@@ -95,10 +95,13 @@ public static class ScriptRunner
                 return null;
             case "shot":
                 runner.RunFrame();
-                if (backend.LastFrame is not { } frame)
-                    return "nothing has been drawn yet";
-                using (var file = File.Create(Path.Combine(outDir, parts[1] + ".png")))
-                    frame.Encode(file, SKEncodedImageFormat.Png, 100);
+                using (var frame = backend.Snapshot())
+                {
+                    if (frame is null)
+                        return "nothing has been drawn yet";
+                    using (var file = File.Create(Path.Combine(outDir, parts[1] + ".png")))
+                        frame.Encode(file, SKEncodedImageFormat.Png, 100);
+                }
                 return null;
             case "expect":
                 var text = line["expect".Length..].Trim();
@@ -153,15 +156,17 @@ public static class ScriptRunner
             case "page":
                 return WaitFor(runner, () => runner.CurrentPageName == parts[1]) ? null : $"the page is {runner.CurrentPageName}, not {parts[1]}";
             case "back-to":
-                // B until the page shows, for screens that open slowly or put a note of their own up first (the Poképark).
-                for (var presses = 0; presses < 6 && runner.CurrentPageName != parts[1]; presses++)
+                // B until the page shows, for screens that open slowly or put notes of their own up first: the Poképark
+                // shows one "While you were away" note per story since the last visit, each closed by B.
+                var presses = 0;
+                for (; presses < 16 && runner.CurrentPageName != parts[1]; presses++)
                 {
                     backend.Held |= Buttons["B"];
                     runner.RunFrame();
                     backend.Held &= ~Buttons["B"];
                     Frames(runner, backend, 1200);
                 }
-                return runner.CurrentPageName == parts[1] ? null : $"six B presses left the page at {runner.CurrentPageName}, not {parts[1]}";
+                return runner.CurrentPageName == parts[1] ? null : $"{presses} B presses left the page at {runner.CurrentPageName}, not {parts[1]}";
             case "tree":
                 if (runner.CurrentPage is { } shown)
                     PrintTree(shown, 0);

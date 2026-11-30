@@ -65,11 +65,9 @@ public static class AppDataTransfer
     }
 #else
     // shortcut: Switch 2 archives carry no preferences until the data archive update (phase 4) keeps their types.
-    public static IReadOnlyList<PreferenceValue> ReadPreferences() =>
-        throw new NotSupportedException("Settings are not in data archives on Switch 2 yet.");
+    public static IReadOnlyList<PreferenceValue> ReadPreferences() => [];
 
-    public static void ApplyPreferences(IReadOnlyList<PreferenceValue> values) =>
-        throw new NotSupportedException("Settings are not in data archives on Switch 2 yet.");
+    public static void ApplyPreferences(IReadOnlyList<PreferenceValue> values) { }
 #endif
 
     /// <summary>Writes an archive of everything here to <paramref name="path"/>.</summary>

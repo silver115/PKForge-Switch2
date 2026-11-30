@@ -1,5 +1,6 @@
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Layouts;
+using PKForge.MauiLite;
 using PKForge.MauiLite.Rendering;
 using SkiaSharp;
 
@@ -191,10 +192,71 @@ public class ScrollView : SingleContentView
         Scrolled?.Invoke(this, new ScrolledEventArgs(x, y));
     }
 
+    // Bumped to stop a running glide or fling: a new scroll request, or a finger on the view.
+    int _motion;
+    // True while a glide or fling moves the content.
+    bool _moving;
+
+    /// <summary>Stops a glide or fling; true when one was moving (Android then takes the touch for the stop alone).</summary>
+    internal bool StopMotion()
+    {
+        var was = _moving;
+        _moving = false;
+        _motion++;
+        return was;
+    }
+
     public Task ScrollToAsync(double x, double y, bool animated)
     {
-        SetScroll(x, y);
-        return Task.CompletedTask;
+        var motion = ++_motion;
+        _moving = animated;
+        if (!animated)
+        {
+            SetScroll(x, y);
+            return Task.CompletedTask;
+        }
+        // Android's smooth scroll glides for 250 ms.
+        var (fromX, fromY) = (ScrollX, ScrollY);
+        return Tween.Run(250, Easing.CubicOut, t =>
+        {
+            if (motion != _motion)
+                return;
+            SetScroll(fromX + (x - fromX) * t, fromY + (y - fromY) * t);
+            if (t >= 1)
+                _moving = false;
+        });
+    }
+
+    /// <summary>Keeps the content moving after a flick at the given speeds (units a second), slowing as Android's
+    /// does, until it stops, reaches an end, or another scroll or touch stops it.</summary>
+    internal void StartFling(double velocityX, double velocityY)
+    {
+        var motion = ++_motion;
+        _moving = true;
+        var loop = UiLoop.Current;
+        var last = loop.Now;
+        var timer = loop.CreateTimer();
+        timer.Interval = TimeSpan.Zero;
+        timer.Tick += (_, _) =>
+        {
+            var elapsed = (loop.Now - last).TotalMilliseconds;
+            last = loop.Now;
+            if (motion != _motion)
+            {
+                timer.Stop();
+                return;
+            }
+            (var dx, velocityX) = Fling.Step(velocityX, elapsed);
+            (var dy, velocityY) = Fling.Step(velocityY, elapsed);
+            var (beforeX, beforeY) = (ScrollX, ScrollY);
+            SetScroll(ScrollX + dx, ScrollY + dy);
+            if ((velocityX == 0 && velocityY == 0) || (elapsed > 0 && ScrollX == beforeX && ScrollY == beforeY))
+            {
+                timer.Stop();
+                _moving = false;
+            }
+        };
+        timer.Start();
     }
 
     public Task ScrollToAsync(Element element, ScrollToPosition position, bool animated)
@@ -212,7 +274,7 @@ public class ScrollView : SingleContentView
                 ScrollToPosition.MakeVisible when top + visual.Height > ScrollY + Height => top - (Height - visual.Height),
                 _ => top,
             };
-            SetScroll(left, y);
+            return ScrollToAsync(left, y, animated);
         }
         return Task.CompletedTask;
     }

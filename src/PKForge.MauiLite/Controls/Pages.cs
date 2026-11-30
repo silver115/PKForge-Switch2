@@ -1,5 +1,6 @@
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Layouts;
+using PKForge.MauiLite;
 
 namespace Microsoft.Maui.Controls;
 
@@ -181,40 +182,53 @@ public class NavigationPage : Page, INavigation
 
     public Task PushAsync(Page page, bool animated)
     {
+        var leaving = CurrentPage;
         Show(page, _stack);
         Pushed?.Invoke(this, new NavigationEventArgs(page));
-        return Task.CompletedTask;
+        return Transition(animated, leaving, page, Move.Push);
     }
 
     public Task PushModalAsync(Page page) => PushModalAsync(page, true);
 
     public Task PushModalAsync(Page page, bool animated)
     {
+        var leaving = CurrentPage;
         Show(page, _modal);
-        return Task.CompletedTask;
+        return Transition(animated, leaving, page, Move.ModalIn);
     }
 
     public Task<Page?> PopAsync() => PopAsync(true);
 
-    public Task<Page?> PopAsync(bool animated)
+    public async Task<Page?> PopAsync(bool animated)
     {
         if (_modal.Count > 0 || _stack.Count <= 1)
-            return Task.FromResult<Page?>(null);
+            return null;
         var page = Hide(_stack);
         Popped?.Invoke(this, new NavigationEventArgs(page));
-        return Task.FromResult<Page?>(page);
+        await Transition(animated, page, CurrentPage, Move.Pop);
+        return page;
     }
 
     public Task<Page?> PopModalAsync() => PopModalAsync(true);
 
-    public Task<Page?> PopModalAsync(bool animated) => Task.FromResult(_modal.Count == 0 ? null : (Page?)Hide(_modal));
+    public async Task<Page?> PopModalAsync(bool animated)
+    {
+        if (_modal.Count == 0)
+            return null;
+        var page = Hide(_modal);
+        await Transition(animated, page, CurrentPage, Move.ModalOut);
+        return page;
+    }
 
     public Task PopToRootAsync() => PopToRootAsync(true);
 
+    // One animation from the top page to the root, as MAUI's; a modal on top stops it (PopAsync then pops nothing).
     public async Task PopToRootAsync(bool animated)
     {
-        while (_stack.Count > 1)
-            await PopAsync(animated);
+        var top = CurrentPage;
+        while (_stack.Count > 1 && _modal.Count == 0)
+            await PopAsync(false);
+        await Transition(animated, top, CurrentPage, Move.Pop);
     }
 
     public void InsertPageBefore(Page page, Page before)
@@ -306,9 +320,89 @@ public class NavigationPage : Page, INavigation
             double.IsInfinity(heightConstraint) ? CurrentPage.DesiredSize.Height : heightConstraint);
     }
 
-    internal override void ArrangeContent(Rect bounds) => CurrentPage.Arrange(bounds);
+    internal override void ArrangeContent(Rect bounds)
+    {
+        CurrentPage.Arrange(bounds);
+        _leaving?.Arrange(bounds);
+    }
 
-    internal override IEnumerable<VisualElement> VisualChildren => [CurrentPage];
+    // While a page change animates, the page leaving is drawn too: under the new page on a push, over it on a pop.
+    internal override IEnumerable<VisualElement> VisualChildren =>
+        _leaving is null ? [CurrentPage] : _leavingOnTop ? [CurrentPage, _leaving] : [_leaving, CurrentPage];
+
+    enum Move { Push, Pop, ModalIn, ModalOut }
+
+    Page? _leaving, _entering;
+    bool _leavingOnTop, _leavingWasInputTransparent;
+    int _transition;
+
+    // MAUI's Android animations: nav_default_* (each page slides half the width and fades, config_mediumAnimTime
+    // 400 ms) and nav_modal_default_* (from the bottom, 300 ms), with Android's default accelerate-decelerate curve.
+    async Task Transition(bool animated, Page leaving, Page entering, Move move)
+    {
+        var id = ++_transition;
+        Settle();
+        if (!animated || !PageTransitions.Enabled || ReferenceEquals(leaving, entering))
+            return;
+        _leaving = leaving;
+        _entering = entering;
+        _leavingOnTop = move is Move.Pop or Move.ModalOut;
+        _leavingWasInputTransparent = leaving.InputTransparent;
+        leaving.InputTransparent = true;
+        // A popped page keeps drawing until it is gone, as on Android.
+        leaving.Parent ??= this;
+        InvalidateLayout();
+        var (width, height) = (Width, Height);
+        // Awaited on the UI loop: the page settles on the UI thread, the frame after the last step.
+        await Tween.Run(move is Move.ModalIn or Move.ModalOut ? 300u : 400u, Easing.SinInOut, t =>
+        {
+            if (id != _transition)
+                return;
+            switch (move)
+            {
+                case Move.Push:
+                    Slide(entering, width / 2 * (1 - t), t);
+                    Slide(leaving, -width / 2 * t, 1 - t);
+                    break;
+                case Move.Pop:
+                    Slide(entering, -width / 2 * (1 - t), t);
+                    Slide(leaving, width / 2 * t, 1 - t);
+                    break;
+                case Move.ModalIn:
+                    entering.TranslationY = height * (1 - t);
+                    break;
+                case Move.ModalOut:
+                    leaving.TranslationY = height * t;
+                    break;
+            }
+        });
+        if (id == _transition)
+            Settle();
+    }
+
+    static void Slide(Page page, double x, double opacity)
+    {
+        page.TranslationX = x;
+        page.Opacity = opacity;
+    }
+
+    // Ends a page change at once: both pages back at rest, only the current page drawn.
+    void Settle()
+    {
+        if (_leaving is not { } leaving)
+            return;
+        foreach (var page in new[] { leaving, _entering! })
+        {
+            page.TranslationX = 0;
+            page.TranslationY = 0;
+            page.Opacity = 1;
+        }
+        leaving.InputTransparent = _leavingWasInputTransparent;
+        if (!_stack.Contains(leaving) && !_modal.Contains(leaving))
+            leaving.Parent = null;
+        _leaving = _entering = null;
+        InvalidateLayout();
+    }
 
     internal override IEnumerable<BindableObject> InheritingChildren => [.. _stack, .. _modal];
 }

@@ -1,0 +1,16 @@
+# Fonts on the console: the hex editor's monospace text (Legends: Z-A, Save data › Raw bytes), shot to check by eye.
+# Read-only: the editor is opened and closed, nothing is changed or saved. The results file's fonts.fallback line
+# names the face Skia found for a Korean, a Chinese and a symbol character.
+wait 3000
+page HomePage
+tap-text Legends: Z-A
+page BoxBrowserPage
+wait 2000
+press Y
+wait 1500
+choose Raw bytes
+wait 2500
+shot fonts-hex
+press B
+wait 1500
+back-to HomePage

@@ -18,9 +18,13 @@ public sealed class RunnerTests : IDisposable
         public bool QuitRequested => false;
         public IReadOnlyList<PointerEvent> PollPointers() => [];
         public PadState PollPad() => default;
+        public SKSurface? Made, Shown;
 
-        public void Present(SKPixmap frame)
+        public SKSurface CreateFrame() => Made = SKSurface.Create(new SKImageInfo(PixelSize.Width, PixelSize.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+
+        public void Present(SKSurface frame)
         {
+            Shown = frame;
             Presents++;
             Now += TimeSpan.FromMilliseconds(16);
         }
@@ -51,6 +55,16 @@ public sealed class RunnerTests : IDisposable
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<TestApp>();
         return new LiteRunner(builder.Build(), backend);
+    }
+
+    [Fact]
+    public void FrameComesFromTheBackend()
+    {
+        var backend = new FakeBackend();
+        var runner = Start(backend);
+        runner.RunFrame();
+        Assert.NotNull(backend.Made);
+        Assert.Same(backend.Made, backend.Shown);
     }
 
     [Fact]

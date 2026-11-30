@@ -44,8 +44,8 @@ public sealed class LiteRunner
         _application = (Application)app.Services.GetRequiredService<IApplication>();
         _application.QuitRequested += (_, _) => _quit = true;
         _window = _application.OpenWindow();
-        // Drawn in ordinary memory and handed over whole: the console's framebuffer is slow to read.
-        _frame = SKSurface.Create(new SKImageInfo(backend.PixelSize.Width, backend.PixelSize.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        // Drawn into the backend's own surface and handed over whole: the console's framebuffer is slow to read.
+        _frame = backend.CreateFrame();
     }
 
     public Action<PadState, TimeSpan>? Pad { get; set; }
@@ -64,7 +64,7 @@ public sealed class LiteRunner
 
     DrawProfile ProfileFor(string page) => _profiles.TryGetValue(page, out var profile) ? profile : _profiles[page] = new DrawProfile();
 
-    public event Action<string, SKPixmap>? Presented;
+    public event Action<string, SKSurface>? Presented;
 
     /// <summary>The page on top: a navigation page's current page (modal first), or the window's page.</summary>
     public Page? CurrentPage => _window.Page is NavigationPage navigation ? navigation.CurrentPage : _window.Page;
@@ -122,12 +122,11 @@ public sealed class LiteRunner
             return;
         }
         _frame.Canvas.Flush();
-        using var pixels = _frame.PeekPixels();
         var beforePresent = clock.Elapsed.TotalMilliseconds;
-        _backend.Present(pixels);
+        _backend.Present(_frame);
         var presentMs = clock.Elapsed.TotalMilliseconds - beforePresent;
         var page = CurrentPageName;
-        Presented?.Invoke(page, pixels);
+        Presented?.Invoke(page, _frame);
         var frameMs = clock.Elapsed.TotalMilliseconds;
         var parts = new FrameParts(loopMs, layoutMs, renderMs, presentMs, paintMs);
         if (page != _shownPage)

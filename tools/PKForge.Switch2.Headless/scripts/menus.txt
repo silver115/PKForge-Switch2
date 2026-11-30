@@ -20,6 +20,18 @@ expect-option Gift updates: OFF
 choose Gift updates: OFF
 wait 600
 expect-option Gift updates: ON
+# Data transfer with no share sheet or system picker: the export is kept in PKForge's folder, under shared/, and
+# the import picks it from there.
+choose Export all PKForge data
+expect-option OK
+choose OK
+wait 600
+choose Import PKForge data
+choose shared/pkforge-data-
+choose Import
+expect-option OK
+choose OK
+wait 600
 press B
 wait 600
 press B

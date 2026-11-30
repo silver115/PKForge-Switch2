@@ -20,7 +20,9 @@ public sealed class HeadlessBackend : IHostBackend
 
     public PadState PollPad() => default;
 
-    public void Present(SKPixmap frame)
+    public SKSurface CreateFrame() => SKSurface.Create(new SKImageInfo(PixelSize.Width, PixelSize.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+
+    public void Present(SKSurface frame)
     {
     }
 

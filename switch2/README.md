@@ -72,7 +72,7 @@ Our fork branches, with their patches in `runtime/patches/`:
 |---|---|---|---|
 | PKForge-PKHeX `0ef324a7` (the `external/PKHeX` submodule) | local `switch2-pkhex-sync` | `8403e685` | `../patches/pkhex/`: three kwsch/PKHeX commits for Legends: Z-A's gifts. Before building: `git -C external/PKHeX am --keep-cr ../../switch2/patches/pkhex/*.patch` |
 | dotnet/runtime `v10.0.15` + exelix11's port | `ounce-net10` (.NET 10, in use) | `c463b03b3478a426b4da6cb4f8a94dcd4df66029` | `net10/`: the whole series, `git am` onto `v10.0.15` (exelix11's 15 port commits, then ours) |
-| mono/skia (SkiaSharp 3.116.1's pin `c16e913577`) | `ounce` | `af78b51cbae25be86ae59b6271c17a682c929147` | `../../skia/patches/skia-*`: no mmap, no dynamic loader, GPU and JPEG/WebP stubs |
+| mono/skia (SkiaSharp 3.116.1's pin `c16e913577`) | `ounce` | `12d207e609838769e5a0fcd562d6f34bb051cddd` | `../../skia/patches/skia-*`: no mmap, no dynamic loader, a WebP stub, the Switch font manager |
 | Skia's zlib (DEPS `3ca9f16`) | `ounce` | `450b5ad14ef8398b0e0983f454a6c0b83d826c68` | `../../skia/patches/zlib-0001`: static ARM CPU features |
 | exelix11/dotnet_runtime | `ounce` (.NET 9) | `b1ad8058a512d1b7eeb6b5b054904fdf906ab5e6` | 0001 libounce target, 0002 Release sockets build, 0003 kaiHEN staged JIT, 0004 POSIX TLS destructors |
 | exelix11/mono-nx | `ounce` | `aa693e66c57206a8f775c33f68dff9147c2b6c4d` | 0001 unbuffered file log |

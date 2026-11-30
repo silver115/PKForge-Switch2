@@ -8,7 +8,8 @@ namespace Microsoft.Maui.Controls;
 
 /// <summary>
 /// MAUI's button: text on a rounded background, clicked by a tap that ends inside it.
-/// shortcut: drawn as a plain filled button; PKForge's Android skin (CapsuleSkin) is matched in the screen tasks.
+/// Drawn as a plain filled button unless <see cref="Skin"/> dresses it (PKForge's CapsuleSkin on the Switch, as its
+/// Android drawables do there).
 /// </summary>
 public class Button : View
 {
@@ -46,6 +47,18 @@ public class Button : View
     public event EventHandler? Pressed;
     public event EventHandler? Released;
 
+    /// <summary>MauiLite only: paints buttons' bodies in place of the plain fill (PKForge sets its CapsuleSkin), as a
+    /// MAUI app's handler mapper would on Android.</summary>
+    public static IButtonSkin? Skin { get; set; }
+
+    /// <summary>MauiLite only: draws and measures the button again after its skin's state changed (MAUI re-runs the
+    /// handler's mapper instead).</summary>
+    public void RefreshSkin()
+    {
+        InvalidateMeasure();
+        Invalidate();
+    }
+
     public void SendClicked()
     {
         if (Command is { } command && command.CanExecute(CommandParameter))
@@ -77,8 +90,9 @@ public class Button : View
         var padding = Padding;
         var scale = Display.Density;
         var width = double.IsInfinity(availableWidth) ? float.PositiveInfinity : (float)Math.Max(0, (availableWidth - padding.HorizontalThickness) * scale);
-        var layout = Layout(width);
-        return new Size(layout.Width / scale + padding.HorizontalThickness, layout.Height / scale + padding.VerticalThickness);
+        var extra = Skin?.Extra(this) ?? Size.Zero;
+        var layout = Layout(Math.Max(0, width - (float)extra.Width * scale));
+        return new Size(layout.Width / scale + padding.HorizontalThickness + extra.Width, layout.Height / scale + padding.VerticalThickness + extra.Height);
     }
 
     internal override SKPath ShapePath(SKSize size, float scale) =>
@@ -88,10 +102,13 @@ public class Button : View
     TextLayout? _drawLayout;
 
     internal override void Prepare(SKSize size, float scale) =>
-        _drawLayout = Layout(Math.Max(0, size.Width - (float)Padding.HorizontalThickness * scale));
+        _drawLayout = Layout(Math.Max(0, size.Width - (float)(Padding.HorizontalThickness + (Skin?.Extra(this).Width ?? 0)) * scale));
 
     internal override void Draw(SKCanvas canvas, SKSize size, float scale)
     {
+        var skin = Skin?.Paint(this, canvas, size, scale);
+        // Without a skin (or for a button it does not dress): the plain fill and border.
+        if (skin is null)
         using (var outline = ShapePath(size, scale))
         {
             using (var fill = BackgroundPaint.Create(Background, BackgroundColor, size))
@@ -106,17 +123,47 @@ public class Button : View
         var padding = Padding;
         var width = Math.Max(0, size.Width - (float)padding.HorizontalThickness * scale);
         var layout = _drawLayout ?? Layout(width);
-        var top = (size.Height - layout.Height) / 2;
+        var parts = skin ?? new ButtonSkinParts(Drop: 0);
+        // The text (and the skin's icon before it) is centred in the body, above the skin's drop.
+        var body = size.Height - parts.Drop;
+        var top = (body - layout.Height) / 2;
+        var lead = parts.Icon is null ? 0 : parts.IconSize + parts.IconGap;
+        var start = (float)padding.Left * scale + (width - lead - layout.Width) / 2;
+        if (parts.Icon is { } icon)
+        {
+            using var faded = new SKPaint { Color = SKColors.White.WithAlpha((byte)Math.Round(parts.TextOpacity * 255)) };
+            canvas.DrawImage(icon, SKRect.Create(start, (body - parts.IconSize) / 2, parts.IconSize, parts.IconSize), new SKSamplingOptions(SKFilterMode.Nearest), faded);
+        }
         using var paint = new SKPaint { IsAntialias = true };
         foreach (var line in layout.Lines)
         {
-            var left = (float)padding.Left * scale + (width - line.Width) / 2;
+            var left = start + lead + (layout.Width - line.Width) / 2;
             var baseline = top + line.Top + (line.Height - (line.Descent - line.Ascent)) / 2 - line.Ascent;
             foreach (var piece in line.Pieces)
             {
-                paint.Color = piece.Style.Color;
+                if (parts.TextShadow is { } shadow)
+                {
+                    paint.Color = shadow;
+                    canvas.DrawText(piece.Text, left + piece.X, baseline + parts.ShadowOffset, SKTextAlign.Left, piece.Font, paint);
+                }
+                paint.Color = piece.Style.Color.WithAlpha((byte)Math.Round(piece.Style.Color.Alpha * parts.TextOpacity));
                 canvas.DrawText(piece.Text, left + piece.X, baseline, SKTextAlign.Left, piece.Font, paint);
             }
         }
     }
 }
+
+/// <summary>MauiLite only: paints a button's body (see <see cref="Button.Skin"/>).</summary>
+public interface IButtonSkin
+{
+    /// <summary>The room, in units, the skin adds to the text's: the drop under the body and an icon before it.</summary>
+    Size Extra(Button button);
+
+    /// <summary>Paints the body and says what the button adds to its text, or null for a button the skin leaves plain.</summary>
+    ButtonSkinParts? Paint(Button button, SKCanvas canvas, SKSize size, float scale);
+}
+
+/// <summary>What a skin asks the button to add to its text, in pixels: the drop under the body that the text keeps
+/// clear of, the text's opacity, a shadow drawn <paramref name="ShadowOffset"/> below it, and an icon before it.</summary>
+public readonly record struct ButtonSkinParts(float Drop = 0, float TextOpacity = 1, SKColor? TextShadow = null, float ShadowOffset = 0,
+    SKImage? Icon = null, float IconSize = 0, float IconGap = 0);

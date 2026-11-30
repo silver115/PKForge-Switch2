@@ -20,7 +20,13 @@ public sealed class ParkCanvas
     public event Action<SKCanvas, int, int>? Paint;
     public event EventHandler<SKTouchEventArgs>? Touch;
 
+#if SWITCH2
+    // The Switch app draws everything on the GPU, or on the CPU when the GPU fails; the GPU view is MauiLite's fast
+    // path either way, and the CPU choice would make the park redraw whole frames on the CPU.
+    public static bool UsesGpu => true;
+#else
     public static bool UsesGpu => Preferences.Default.Get(RendererKey, "gpu") != "cpu";
+#endif
 
     public ParkCanvas()
     {

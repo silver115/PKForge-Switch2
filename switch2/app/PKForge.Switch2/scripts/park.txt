@@ -1,0 +1,58 @@
+# The Poképark on the console: opens it, pans the camera for about 10 s (run with --profile, the frame times of
+# PokeparkPage come from those pans), takes a photo (X) and checks the "Snap!" note, then goes back to Home.
+# Read-only on saves: the park keeps its own data in PKForge's folder.
+wait 3000
+page HomePage
+tap 496 386
+wait 3000
+page PokeparkPage
+# Closes the "While you were away" notes (one per story since the last visit; a tap shows a note's whole text,
+# the next closes it). Taps with no note left land on the path, which does nothing.
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 700
+tap 426 400
+wait 1500
+expect-gone While you were away
+page PokeparkPage
+drag 600 240 250 240 1500
+wait 1000
+drag 250 240 600 240 1500
+wait 1000
+drag 426 120 426 360 1500
+wait 1000
+drag 426 360 426 120 1500
+wait 1000
+# The "Snap!" note is painted on the park's canvas, which scripts cannot read: the photo is checked in the album
+# folder (data/pokepark-album) over FTP instead.
+press X
+wait 2000
+shot park-gpu
+back-to HomePage

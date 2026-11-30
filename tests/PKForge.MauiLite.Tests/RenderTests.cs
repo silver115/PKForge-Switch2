@@ -491,4 +491,16 @@ public class RenderTests
         }
         Assert.Equal([Environment.CurrentManagedThreadId], paintThreads);
     }
+
+    // A GPU frame has no pixels on the CPU, so it is drawn in one piece even with bands set.
+    [Fact]
+    public void SurfaceWithoutPixelsDrawsWithoutBands()
+    {
+        using var bands = new DrawBands([0, 1, 2, 3], _ => { });
+        var renderer = new Renderer(Scale) { Bands = bands };
+        using var frame = SKSurface.CreateNull(1920, 1080);
+        var root = BlackScreen(TopLeft(new BoxView { Color = Colors.Red }, 100, 100));
+        LayoutPass.Run(root, new Size(1280, 720));
+        Assert.NotEmpty(renderer.Render(root, frame, full: true));
+    }
 }

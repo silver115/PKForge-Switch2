@@ -308,6 +308,8 @@ public sealed class PokeparkPage : ContentPage, IPadHandler, IPadStickHandler
         var window = Platform.CurrentActivity?.Window;
         if (on) window?.AddFlags(Android.Views.WindowManagerFlags.KeepScreenOn);
         else window?.ClearFlags(Android.Views.WindowManagerFlags.KeepScreenOn);
+#elif SWITCH2
+        Microsoft.Maui.Devices.DeviceDisplay.KeepScreenOn = on;
 #endif
     }
 
@@ -681,6 +683,10 @@ public sealed class PokeparkPage : ContentPage, IPadHandler, IPadStickHandler
                 ScreensaverMinutes == 0 ? "Screensaver: Off" : $"Screensaver: {ScreensaverMinutes} min",
                 "Auto-fill mode", $"Auto-fill size: {_park.Settings.Count}", "Invite Pokémon", "Empty park", "Credits", _scene.ShowCaptions ? "Captions: On" : "Captions: Off",
                 ParkCanvas.UsesGpu ? "Drawing: GPU" : "Drawing: CPU" };
+#if SWITCH2
+            // The park always takes its GPU view on the Switch (ParkCanvas.UsesGpu), so the option would do nothing.
+            options.Remove("Drawing: GPU");
+#endif
 #if DIAGNOSTIC
             // Frame times over the park, for measuring on a device.
             options.Add(_scene.ShowPerformance ? "Hide performance" : "Show performance");

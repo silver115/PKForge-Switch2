@@ -50,9 +50,13 @@ namespace Microsoft.Maui.Storage
     {
         public IEnumerable<string> Value => fileTypes.Values.SelectMany(types => types);
 
-        public static FilePickerFileType Images { get; } = new(new Dictionary<DevicePlatform, IEnumerable<string>>());
-        public static FilePickerFileType Png { get; } = new(new Dictionary<DevicePlatform, IEnumerable<string>>());
-        public static FilePickerFileType Jpeg { get; } = new(new Dictionary<DevicePlatform, IEnumerable<string>>());
+        // As file extensions, since a pick on the Switch lists files on the SD card (MAUI uses MIME types on Android).
+        public static FilePickerFileType Images { get; } = Of(".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp");
+        public static FilePickerFileType Png { get; } = Of(".png");
+        public static FilePickerFileType Jpeg { get; } = Of(".jpg", ".jpeg");
+
+        static FilePickerFileType Of(params string[] extensions) =>
+            new(new Dictionary<DevicePlatform, IEnumerable<string>> { [DevicePlatform.Unknown] = extensions });
     }
 
     public class PickOptions
@@ -69,10 +73,11 @@ namespace Microsoft.Maui.Storage
         Task<IEnumerable<FileResult?>> PickMultipleAsync(PickOptions? options = null);
     }
 
-    /// <summary>MAUI's file picker. The Switch 2 has no system file picker, so a pick returns nothing (as if cancelled).</summary>
+    /// <summary>MAUI's file picker. The default picks nothing (as if cancelled); the Switch 2 app sets one that lists
+    /// PKForge's folder on the SD card.</summary>
     public static class FilePicker
     {
-        public static IFilePicker Default { get; } = new NoPicker();
+        public static IFilePicker Default { get; set; } = new NoPicker();
 
         public static Task<FileResult?> PickAsync(PickOptions? options = null) => Default.PickAsync(options);
 

@@ -56,11 +56,19 @@ s64  pkf_sd_names_install(void);    // once, before the app touches the SD card;
 s32  pkf_claim_ui_core(void);       // pins the calling (UI) thread to the first core; returns that core, or -1
 s32  pkf_place_worker_thread(void); // pins the calling thread to the next non-UI core; returns it, or -1 (UI thread)
 void pkf_install_crash_log(const char* dir);                     // <dir>/crash-pending.txt: kept and filled on a CPU exception
+void pkf_exit_mark(const char* step);   // appends one line to <dir>/exit-trace.txt (dir from pkf_install_crash_log)
+
+// The console's shared font of libnx's PlSharedFontType type: its bytes stay in memory for as long as the app runs.
+s64  pkf_shared_font(s32 type, const void** data, u64* size);
+
+void pkf_keep_awake(s32 on);                          // 1: no dimming or auto-sleep while PKForge runs; 0: as usual
+s64  pkf_rumble(float amplitude, float frequency);   // every controller that rumbles; amplitude 0 stops it
 
 // The screen and input (pkf_video.c). Touch is in the frame's pixels; raw_max_* is the largest raw touch value
 // seen, to calibrate the Switch 2's touch range. quit is set when + is pressed (the phase 0 spike's way out).
 // The app reads the fields after raw_max_y: held buttons, both sticks (-32767..32767, up positive), the touch in
 // libnx's raw 1280x720, and applet_quit, set once the system asks the app to close (appletMainLoop returned false).
+#define PKF_MAX_TOUCHES 10
 typedef struct {
     s32 touch_count, touch_x, touch_y;
     u64 buttons_down;
@@ -70,8 +78,14 @@ typedef struct {
     s32 stick_lx, stick_ly, stick_rx, stick_ry;
     s32 raw_x, raw_y;
     s32 applet_quit;
+    s32 touches;                                // every touch point now, each with HID's finger id, in raw 1280x720
+    struct { s32 id, x, y; } touch[PKF_MAX_TOUCHES];
 } PkfInput;
-s64  pkf_video_init(s32 width, s32 height);   // a linear RGBA8888 framebuffer on the default window, double-buffered
+// With try_gpu: an OpenGL ES 3 context on EGL (OunceVK), current on the calling thread, drawn with pkf_gpu_swap;
+// returns 1. Without it, or when an EGL step fails (why names it): a linear RGBA8888 framebuffer on the default
+// window, double-buffered, drawn with pkf_present; returns 0.
+s64  pkf_video_init(s32 width, s32 height, s32 try_gpu, char* why, s32 why_len);
+s64  pkf_gpu_swap(void);   // shows the GPU frame; waits for the display (swap interval 1)
 s64  pkf_present(const void* rgba, s32 stride);  // copies one frame in; waits for a free buffer (display pacing).
 void pkf_present_times(u64* out);  // total ns waiting for a buffer, copying and queueing, then the frame count
                                                  // Draw elsewhere: the framebuffer is very slow to read on Switch 2.

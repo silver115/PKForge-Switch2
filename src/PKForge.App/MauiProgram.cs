@@ -21,6 +21,8 @@ public static class MauiProgram
         App.Trace("CreateMauiApp enter");
 #if ANDROID
         Views.CapsuleSkin.Register();
+#elif SWITCH2
+        Views.CapsuleSkin.Register();
 #endif
         // The artist's egg frames, read from the package the first time a painter asks for one.
         PKForge.Chrome.EggSprite.Load = frame =>

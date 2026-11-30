@@ -40,6 +40,10 @@ cp "$repo"/switch2/licenses/* "$build/romfs/licenses/"
 # The app's package files (Android's assets) at their MAUI names; FileSystem.OpenAppPackageFileAsync reads /app/.
 if [ -d "$build/publish/app" ]; then
     cp -r "$build/publish/app" "$build/romfs/app"
+    # Android's "monospace" face (the hex editor's), which the console's shared fonts do not have.
+    cp "$here/fonts/DroidSansMono.ttf" "$build/romfs/app/"
+    # Symbols neither Rounded nor the console's fonts have (⚠ ▣ ▸): Noto Sans Symbols 2, its U+25A0-26FF only.
+    cp "$here/fonts/NotoSansSymbols2-Subset.ttf" "$build/romfs/app/"
     rm -rf "$build/publish/app"
     # The root certificates HTTPS trusts: Mozilla's, from the image's ca-certificates package.
     cp /etc/ssl/certs/ca-certificates.crt "$build/romfs/app/cacert.pem"
@@ -73,7 +77,8 @@ if [ "$mode" = aot ]; then
     # copied assemblies can reach) resolves at run time and fails with DllNotFoundException, as in the interpreter.
     printf '%s\n' libSystem.Native libSystem.IO.Compression.Native libSystem.Globalization.Native pkfhost \
         > "$build/aot/direct-pinvokes.txt"
-    # SkiaSharp's C API: direct calls for each function our CPU-only libSkiaSharp.a defines (no GPU ones).
+    # SkiaSharp's C API: direct calls for each function our libSkiaSharp.a defines (GPU ones and the Switch font
+    # manager's sk_fontmgr_switch_* included).
     aarch64-none-elf-nm "$PKF_DEPS/skia/out/libnx/switch/libSkiaSharp.a" 2>/dev/null \
         | sed -n 's/^[0-9a-f]* T \(\(sk\|gr\|skottie\|sksg\|skresources\)_[A-Za-z0-9_]*\)$/libSkiaSharp!\1/p' \
         | sort -u >> "$build/aot/direct-pinvokes.txt"

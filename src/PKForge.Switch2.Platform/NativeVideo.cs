@@ -16,20 +16,51 @@ public struct HostInput
     public int StickLX, StickLY, StickRX, StickRY;
     public int RawX, RawY;
     public int AppletQuit;
+    /// <summary>Every touch point now: <see cref="Touches"/> triples of HID finger id, raw x and raw y.</summary>
+    public int Touches;
+    public unsafe fixed int Touch[MaxTouches * 3];
+
+    public const int MaxTouches = 10;
+
+    /// <summary>The touch points as <see cref="HostTouch"/>es.</summary>
+    public unsafe HostTouch[] TouchPoints()
+    {
+        var points = new HostTouch[Math.Clamp(Touches, 0, MaxTouches)];
+        for (var i = 0; i < points.Length; i++)
+            points[i] = new HostTouch(Touch[i * 3], Touch[i * 3 + 1], Touch[i * 3 + 2]);
+        return points;
+    }
 }
+
+/// <summary>One finger on the touch screen: HID's finger id and its place in libnx's raw 1280x720.</summary>
+public readonly record struct HostTouch(int Id, int X, int Y);
 
 /// <summary>The screen and input through the native host's <c>pkf_video_*</c> functions (switch2/pkfhost/pkf_video.c).</summary>
 public static unsafe class NativeVideo
 {
     private const string Lib = "pkfhost";
 
-    [DllImport(Lib)] private static extern long pkf_video_init(int width, int height);
+    [DllImport(Lib)] private static extern long pkf_video_init(int width, int height, int tryGpu, byte* why, int whyLength);
+    [DllImport(Lib)] private static extern long pkf_gpu_swap();
     [DllImport(Lib)] private static extern long pkf_present(void* rgba, int stride);
     [DllImport(Lib)] private static extern long pkf_poll(HostInput* output);
     [DllImport(Lib)] private static extern void pkf_video_exit();
     [DllImport(Lib)] private static extern void pkf_present_times(ulong* output);
 
-    public static void Open(int width, int height) => Check(pkf_video_init(width, height), "open the screen");
+    /// <summary>Opens the screen: with <paramref name="tryGpu"/>, an OpenGL ES context current on this thread (true);
+    /// otherwise, or when the GPU fails (<paramref name="why"/> says how), the CPU framebuffer (false).</summary>
+    /// <param name="failAfterWindow">Tests only: the GPU start fails right after the window surface exists.</param>
+    public static bool Open(int width, int height, bool tryGpu, out string why, bool failAfterWindow = false)
+    {
+        var buffer = stackalloc byte[160];
+        var mode = pkf_video_init(width, height, tryGpu ? (failAfterWindow ? 2 : 1) : 0, buffer, 160);
+        Check(mode, "open the screen");
+        why = new string((sbyte*)buffer);
+        return mode == 1;
+    }
+
+    /// <summary>Shows the GPU frame; waits for the display.</summary>
+    public static void Swap() => Check(pkf_gpu_swap(), "show a frame");
 
     /// <summary>Shows one RGBA8888 frame; waits for a free buffer, so it paces the caller to the display.</summary>
     public static void Present(nint rgba, int stride) => Check(pkf_present((void*)rgba, stride), "present a frame");

@@ -18,6 +18,27 @@ public sealed class GestureDispatcher
     const double Slop = 8;
     static readonly TimeSpan DoubleTapWindow = TimeSpan.FromMilliseconds(300);
 
+    /// <summary>Slower flicks (units a second) just stop; the finger's speed is taken over its last 100 ms.</summary>
+    const double MinFlingSpeed = 50;
+    static readonly TimeSpan SpeedWindow = TimeSpan.FromMilliseconds(100);
+
+    // The finger the gesture follows, and the other fingers a canvas has taken.
+    long _primary;
+    readonly HashSet<long> _others = [];
+
+    // The finger's places while it scrolls.
+    readonly List<(TimeSpan At, Point Units)> _track = [];
+
+    Point? FingerSpeed(PointerEvent e, TimeSpan now)
+    {
+        _track.Add((now, e.Units));
+        var recent = _track.Where(sample => now - sample.At <= SpeedWindow).ToList();
+        if (recent.Count < 2)
+            return null;
+        var seconds = (recent[^1].At - recent[0].At).TotalSeconds;
+        return seconds <= 0 ? null : new Point((recent[^1].Units.X - recent[0].Units.X) / seconds, (recent[^1].Units.Y - recent[0].Units.Y) / seconds);
+    }
+
     SKCanvasView? _canvas;
     View? _tapTarget;
     View? _pointerTarget;
@@ -37,11 +58,31 @@ public sealed class GestureDispatcher
         {
             switch (e.Action)
             {
+                // Another finger while one is down: only a canvas the first finger is on takes it (the Poképark's
+                // pinch); taps and scrolls follow the first finger.
+                case PointerAction.Pressed when _active:
+                    if (_canvas is not null && _others.Add(e.Id))
+                        SendCanvas(SKTouchAction.Pressed, e, inContact: true);
+                    break;
                 case PointerAction.Pressed:
                     Pressed(root, e);
                     break;
+                case PointerAction.Moved when _active && e.Id != _primary:
+                    if (_others.Contains(e.Id))
+                        SendCanvas(SKTouchAction.Moved, e, inContact: true);
+                    break;
+                case PointerAction.Released or PointerAction.Cancelled when _active && e.Id != _primary:
+                    if (_others.Remove(e.Id))
+                        SendCanvas(e.Action == PointerAction.Released ? SKTouchAction.Released : SKTouchAction.Cancelled, e, inContact: false);
+                    break;
                 case PointerAction.Moved when _active:
-                    Moved(e);
+                    Moved(e, now);
+                    break;
+                // The canvas keeps its gesture until its last finger lifts: another finger becomes the first.
+                case PointerAction.Released when _active && _canvas is not null && _others.Count > 0:
+                    SendCanvas(SKTouchAction.Released, e, inContact: false);
+                    _primary = _others.First();
+                    _others.Remove(_primary);
                     break;
                 case PointerAction.Released when _active:
                     Released(e, now);
@@ -64,6 +105,7 @@ public sealed class GestureDispatcher
     {
         Reset();
         _active = true;
+        _primary = e.Id;
         _pressedAt = e.Units;
         var hit = HitTest(root, e.Units);
         if (hit is SKCanvasView canvas)
@@ -85,12 +127,18 @@ public sealed class GestureDispatcher
             if (_scroll is null && element is ScrollView scroll)
                 _scroll = scroll;
         }
+        // A finger on a gliding or flinging view stops it and does nothing else, as on Android: no tap, no press.
+        if (_scroll?.StopMotion() == true)
+        {
+            _tapTarget = null;
+            _pointerTarget = null;
+        }
         if (_tapTarget is Button button)
             button.SendPressed();
         SendPointer(e.Units, (recognizer, view, at) => recognizer.SendPressed(view, at));
     }
 
-    void Moved(PointerEvent e)
+    void Moved(PointerEvent e, TimeSpan now)
     {
         if (_canvas is not null)
         {
@@ -112,7 +160,10 @@ public sealed class GestureDispatcher
             }
         }
         if (_scrolling && _scroll is not null)
+        {
             _scroll.SetScroll(_scrollStart.X - dx, _scrollStart.Y - dy);
+            _track.Add((now, e.Units));
+        }
     }
 
     void Released(PointerEvent e, TimeSpan now)
@@ -123,6 +174,10 @@ public sealed class GestureDispatcher
             Reset();
             return;
         }
+        // A drag that ends moving keeps the content moving, as Android's fling does.
+        if (_scrolling && _scroll is not null && FingerSpeed(e, now) is { } speed
+            && Math.Max(Math.Abs(speed.X), Math.Abs(speed.Y)) > MinFlingSpeed)
+            _scroll.StartFling(-speed.X, -speed.Y);
         SendPointer(e.Units, (recognizer, view, at) => recognizer.SendReleased(view, at));
         var target = _tapTarget;
         if (target is Button pressed)
@@ -189,6 +244,8 @@ public sealed class GestureDispatcher
         _scroll = null;
         _scrolling = false;
         _active = false;
+        _track.Clear();
+        _others.Clear();
     }
 
     /// <summary>The topmost element under <paramref name="point"/> that takes touch, or null.</summary>

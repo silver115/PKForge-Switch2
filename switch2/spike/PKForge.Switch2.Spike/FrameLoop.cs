@@ -23,7 +23,7 @@ public sealed class FrameLoop : IDisposable
     {
         _info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
         _surface = SKSurface.Create(_info) ?? throw new InvalidOperationException("Could not make a raster surface");
-        NativeVideo.Open(width, height);
+        NativeVideo.Open(width, height, false, out _);
     }
 
     public SKPoint? Cursor { get; private set; }

@@ -6,7 +6,7 @@ using SkiaSharp;
 namespace PKForge.Switch2.Platform;
 
 /// <summary>
-/// The console's one touch point as pointer events. libnx reports touch in 1280x720; MauiLite's window is the
+/// The console's touch points as pointer events, one pointer per finger (HID's finger ids), so the Poképark can pinch. libnx reports touch in 1280x720; MauiLite's window is the
 /// 1920x1080 screen at the Thor's 2.25 pixels per unit, 853⅓ by 480 units, so a raw point is two thirds of a unit point.
 /// </summary>
 public sealed class TouchTracker
@@ -16,35 +16,41 @@ public sealed class TouchTracker
     const double MaxX = 1920.0 / 2.25 - 0.01, MaxY = 480 - 0.01;
 
     long _id;
-    bool _down;
-    Point _last;
+    // HID's finger id: this pointer's id and its last place.
+    readonly Dictionary<int, (long Id, Point At)> _down = [];
 
-    public IReadOnlyList<PointerEvent> Update(int touchCount, int rawX, int rawY)
+    /// <summary>Pressed for a new finger, Moved for one that moved, Released for one that lifted.</summary>
+    public IReadOnlyList<PointerEvent> Update(ReadOnlySpan<HostTouch> touches)
     {
-        if (touchCount <= 0)
+        var events = new List<PointerEvent>();
+        var seen = new HashSet<int>();
+        foreach (var touch in touches)
         {
-            if (!_down)
-                return [];
-            _down = false;
-            return [new PointerEvent(PointerAction.Released, _id, _last)];
+            seen.Add(touch.Id);
+            var at = new Point(Math.Clamp(ToUnits(touch.X), 0, MaxX), Math.Clamp(ToUnits(touch.Y), 0, MaxY));
+            if (!_down.TryGetValue(touch.Id, out var down))
+            {
+                _down[touch.Id] = (++_id, at);
+                events.Add(new PointerEvent(PointerAction.Pressed, _id, at));
+            }
+            else if (at != down.At)
+            {
+                _down[touch.Id] = (down.Id, at);
+                events.Add(new PointerEvent(PointerAction.Moved, down.Id, at));
+            }
         }
-        var at = new Point(Math.Clamp(ToUnits(rawX), 0, MaxX), Math.Clamp(ToUnits(rawY), 0, MaxY));
-        if (!_down)
+        foreach (var (finger, down) in _down.Where(pair => !seen.Contains(pair.Key)).ToList())
         {
-            _down = true;
-            _id++;
-            _last = at;
-            return [new PointerEvent(PointerAction.Pressed, _id, at)];
+            _down.Remove(finger);
+            events.Add(new PointerEvent(PointerAction.Released, down.Id, down.At));
         }
-        if (at == _last)
-            return [];
-        _last = at;
-        return [new PointerEvent(PointerAction.Moved, _id, at)];
+        return events;
     }
 }
 
 /// <summary>MauiLite on the Switch 2: the host's linear framebuffer, the touch screen and the controller.</summary>
-public sealed class ConsoleBackend : IHostBackend, IDisposable
+/// <remarks>With <paramref name="gpu"/>, frames are drawn on the GPU and swapped on the UI thread instead.</remarks>
+public sealed class ConsoleBackend(GpuFrames? gpu = null) : IHostBackend, IDisposable
 {
     static readonly double FrameMs = 1000.0 / 60;
 
@@ -53,7 +59,7 @@ public sealed class ConsoleBackend : IHostBackend, IDisposable
     HostInput _input;
 
     // framebufferEnd and the display refresh take about 16 ms a frame: a thread of their own takes them off the UI thread.
-    readonly FramePresenter _presenter = new(new SKImageInfo(1920, 1080, SKColorType.Rgba8888, SKAlphaType.Premul),
+    readonly FramePresenter? _presenter = gpu is not null ? null : new(new SKImageInfo(1920, 1080, SKColorType.Rgba8888, SKAlphaType.Premul),
         frame => NativeVideo.Present(frame.GetPixels(), frame.RowBytes));
 
     public SKSizeI PixelSize => new(1920, 1080);
@@ -68,7 +74,7 @@ public sealed class ConsoleBackend : IHostBackend, IDisposable
     public IReadOnlyList<PointerEvent> PollPointers()
     {
         _input = NativeVideo.Poll();
-        return _touch.Update(_input.TouchCount, _input.RawX, _input.RawY);
+        return _touch.Update(_input.TouchPoints());
     }
 
     // libnx's sticks are up-positive; PKForge reads Android's, which are down-positive.
@@ -76,7 +82,19 @@ public sealed class ConsoleBackend : IHostBackend, IDisposable
 
     static float Axis(int value) => Math.Clamp(value / 32767f, -1f, 1f);
 
-    public void Present(SKPixmap frame) => _presenter.Submit(frame);
+    public SKSurface CreateFrame() =>
+        gpu?.CreateFrame() ?? SKSurface.Create(new SKImageInfo(PixelSize.Width, PixelSize.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+
+    public void Present(SKSurface frame)
+    {
+        if (gpu is not null)
+        {
+            gpu.Present(frame);
+            return;
+        }
+        using var pixels = frame.PeekPixels();
+        _presenter!.Submit(pixels);
+    }
 
     public void WaitForNextFrame()
     {
@@ -85,5 +103,9 @@ public sealed class ConsoleBackend : IHostBackend, IDisposable
     }
 
     /// <summary>Stops presenting; the display may be closed after this.</summary>
-    public void Dispose() => _presenter.Dispose();
+    public void Dispose()
+    {
+        _presenter?.Dispose();
+        gpu?.Dispose();
+    }
 }

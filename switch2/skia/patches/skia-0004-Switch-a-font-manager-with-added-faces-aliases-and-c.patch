@@ -1,0 +1,249 @@
+From 12d207e609838769e5a0fcd562d6f34bb051cddd Mon Sep 17 00:00:00 2001
+From: PKForge <pkforge@localhost>
+Date: Sun, 29 Nov 2026 20:54:39 +0000
+Subject: [PATCH 4/4] Switch: a font manager with added faces, aliases and
+ character fallback
+
+---
+ BUILD.gn                                     |   1 +
+ src/ports/SkFontMgr_custom_empty_factory.cpp |   4 +-
+ src/xamarin/SkSwitchFontMgr.cpp              | 201 +++++++++++++++++++
+ 3 files changed, 205 insertions(+), 1 deletion(-)
+ create mode 100644 src/xamarin/SkSwitchFontMgr.cpp
+
+diff --git a/BUILD.gn b/BUILD.gn
+index adb386262a..2497075cf5 100644
+--- a/BUILD.gn
++++ b/BUILD.gn
+@@ -3601,6 +3601,7 @@ skiasharp_build("SkiaSharp") {
+     "src/xamarin/SkManagedTraceMemoryDump.cpp",
+     "src/xamarin/WinRTCompat.cpp",
+     "src/xamarin/SkSwitchStubs.cpp",
++    "src/xamarin/SkSwitchFontMgr.cpp",
+   ]
+ 
+   libs = []
+diff --git a/src/ports/SkFontMgr_custom_empty_factory.cpp b/src/ports/SkFontMgr_custom_empty_factory.cpp
+index b97c199490..2e7c2b4864 100644
+--- a/src/ports/SkFontMgr_custom_empty_factory.cpp
++++ b/src/ports/SkFontMgr_custom_empty_factory.cpp
+@@ -8,6 +8,8 @@
+ #include "include/core/SkFontMgr.h"
+ #include "include/ports/SkFontMgr_empty.h"
+ 
++sk_sp<SkFontMgr> SkFontMgr_New_Switch();  // src/xamarin/SkSwitchFontMgr.cpp
++
+ sk_sp<SkFontMgr> SkFontMgr::Factory() {
+-    return SkFontMgr_New_Custom_Empty();
++    return SkFontMgr_New_Switch();
+ }
+diff --git a/src/xamarin/SkSwitchFontMgr.cpp b/src/xamarin/SkSwitchFontMgr.cpp
+new file mode 100644
+index 0000000000..2368d4c56f
+--- /dev/null
++++ b/src/xamarin/SkSwitchFontMgr.cpp
+@@ -0,0 +1,201 @@
++/*
++ * Switch (libounce): the console has no font folder, so the default font manager holds the faces the app adds
++ * (its bundled fonts and the console's shared fonts) under family names it picks, plus aliases such as "monospace"
++ * and a default family. A character no face of the asked family has falls back to the first added face that has
++ * it, as Android's system fallback does. Faces are read with Skia's empty custom manager (FreeType).
++ */
++#include "include/core/SkData.h"
++#include "include/core/SkFontMgr.h"
++#include "include/core/SkFontStyle.h"
++#include "include/core/SkStream.h"
++#include "include/core/SkString.h"
++#include "include/core/SkTypeface.h"
++#include "include/ports/SkFontMgr_empty.h"
++#include "include/private/base/SkMutex.h"
++
++#include <cstring>
++#include <utility>
++#include <vector>
++
++namespace {
++
++class StyleSet final : public SkFontStyleSet {
++public:
++    explicit StyleSet(std::vector<sk_sp<SkTypeface>> faces) : fFaces(std::move(faces)) {}
++
++    int count() override { return static_cast<int>(fFaces.size()); }
++
++    void getStyle(int index, SkFontStyle* style, SkString* name) override {
++        if (style) {
++            *style = fFaces[index]->fontStyle();
++        }
++        if (name) {
++            name->reset();
++        }
++    }
++
++    sk_sp<SkTypeface> createTypeface(int index) override { return fFaces[index]; }
++
++    sk_sp<SkTypeface> matchStyle(const SkFontStyle& pattern) override { return this->matchStyleCSS3(pattern); }
++
++private:
++    std::vector<sk_sp<SkTypeface>> fFaces;
++};
++
++class SwitchFontMgr final : public SkFontMgr {
++public:
++    SwitchFontMgr() : fLoader(SkFontMgr_New_Custom_Empty()) {}
++
++    const SkFontMgr& loader() const { return *fLoader; }
++
++    void add(sk_sp<SkTypeface> face, const char* family) {
++        SkAutoMutexExclusive lock(fMutex);
++        fFaces.push_back({SkString(family), std::move(face)});
++    }
++
++    void setDefault(const char* family) {
++        SkAutoMutexExclusive lock(fMutex);
++        fDefault.set(family);
++    }
++
++    void alias(const char* name, const char* family) {
++        SkAutoMutexExclusive lock(fMutex);
++        fAliases.push_back({SkString(name), SkString(family)});
++    }
++
++protected:
++    int onCountFamilies() const override {
++        SkAutoMutexExclusive lock(fMutex);
++        return static_cast<int>(this->families().size());
++    }
++
++    void onGetFamilyName(int index, SkString* familyName) const override {
++        SkAutoMutexExclusive lock(fMutex);
++        *familyName = this->families()[index];
++    }
++
++    sk_sp<SkFontStyleSet> onCreateStyleSet(int index) const override {
++        SkAutoMutexExclusive lock(fMutex);
++        return sk_make_sp<StyleSet>(this->facesOf(this->families()[index]));
++    }
++
++    sk_sp<SkFontStyleSet> onMatchFamily(const char familyName[]) const override {
++        SkAutoMutexExclusive lock(fMutex);
++        auto faces = this->facesOf(this->aliased(familyName));
++        return faces.empty() ? nullptr : sk_make_sp<StyleSet>(std::move(faces));
++    }
++
++    sk_sp<SkTypeface> onMatchFamilyStyle(const char familyName[], const SkFontStyle& style) const override {
++        auto set = this->onMatchFamily(familyName);
++        return set ? set->matchStyle(style) : nullptr;
++    }
++
++    sk_sp<SkTypeface> onMatchFamilyStyleCharacter(const char[], const SkFontStyle&, const char*[], int,
++                                                  SkUnichar character) const override {
++        SkAutoMutexExclusive lock(fMutex);
++        for (const auto& face : fFaces) {
++            if (face.typeface->unicharToGlyph(character) != 0) {
++                return face.typeface;
++            }
++        }
++        return nullptr;
++    }
++
++    // Android's rule: a name it does not know (or none) gives the default family.
++    sk_sp<SkTypeface> onLegacyMakeTypeface(const char familyName[], SkFontStyle style) const override {
++        SkAutoMutexExclusive lock(fMutex);
++        auto faces = familyName ? this->facesOf(this->aliased(familyName)) : std::vector<sk_sp<SkTypeface>>();
++        if (faces.empty()) {
++            faces = this->facesOf(fDefault);
++        }
++        if (faces.empty() && !fFaces.empty()) {
++            faces.push_back(fFaces.front().typeface);
++        }
++        return faces.empty() ? nullptr : sk_make_sp<StyleSet>(std::move(faces))->matchStyle(style);
++    }
++
++    sk_sp<SkTypeface> onMakeFromData(sk_sp<SkData> data, int ttcIndex) const override {
++        return fLoader->makeFromData(std::move(data), ttcIndex);
++    }
++
++    sk_sp<SkTypeface> onMakeFromStreamIndex(std::unique_ptr<SkStreamAsset> stream, int ttcIndex) const override {
++        return fLoader->makeFromStream(std::move(stream), ttcIndex);
++    }
++
++    sk_sp<SkTypeface> onMakeFromStreamArgs(std::unique_ptr<SkStreamAsset> stream,
++                                           const SkFontArguments& args) const override {
++        return fLoader->makeFromStream(std::move(stream), args);
++    }
++
++    sk_sp<SkTypeface> onMakeFromFile(const char path[], int ttcIndex) const override {
++        return fLoader->makeFromFile(path, ttcIndex);
++    }
++
++private:
++    // Callers hold fMutex.
++    std::vector<SkString> families() const {
++        std::vector<SkString> names;
++        for (const auto& face : fFaces) {
++            bool seen = false;
++            for (const auto& name : names) {
++                seen = seen || name.equals(face.family);
++            }
++            if (!seen) {
++                names.push_back(face.family);
++            }
++        }
++        return names;
++    }
++
++    SkString aliased(const char name[]) const {
++        for (const auto& [from, to] : fAliases) {
++            if (from.equals(name)) {
++                return to;
++            }
++        }
++        return SkString(name);
++    }
++
++    std::vector<sk_sp<SkTypeface>> facesOf(const SkString& family) const {
++        std::vector<sk_sp<SkTypeface>> faces;
++        for (const auto& face : fFaces) {
++            if (face.family.equals(family)) {
++                faces.push_back(face.typeface);
++            }
++        }
++        return faces;
++    }
++
++    struct Face {
++        SkString family;
++        sk_sp<SkTypeface> typeface;
++    };
++
++    sk_sp<SkFontMgr> fLoader;
++    mutable SkMutex fMutex;
++    std::vector<Face> fFaces;
++    std::vector<std::pair<SkString, SkString>> fAliases;
++    SkString fDefault;
++};
++
++SwitchFontMgr* instance() {
++    static SwitchFontMgr* manager = new SwitchFontMgr();
++    return manager;
++}
++
++}  // namespace
++
++// The empty custom factory (SkFontMgr_custom_empty_factory.cpp) returns this.
++sk_sp<SkFontMgr> SkFontMgr_New_Switch() { return sk_ref_sp(instance()); }
++
++// The data is not copied: it must stay alive for as long as the app runs.
++extern "C" void sk_fontmgr_switch_add(const void* data, size_t size, const char* family) {
++    auto face = instance()->loader().makeFromData(SkData::MakeWithoutCopy(data, size), 0);
++    if (face) {
++        instance()->add(std::move(face), family);
++    }
++}
++
++extern "C" void sk_fontmgr_switch_set_default(const char* family) { instance()->setDefault(family); }
++
++extern "C" void sk_fontmgr_switch_alias(const char* name, const char* family) { instance()->alias(name, family); }
+-- 
+2.39.5
+

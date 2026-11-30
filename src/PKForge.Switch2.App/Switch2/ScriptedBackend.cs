@@ -21,8 +21,7 @@ public sealed class ScriptedBackend(IHostBackend inner) : IHostBackend
     /// <summary>The npad buttons held now.</summary>
     public ulong Held { get; set; }
 
-    /// <summary>The last frame presented, or null before the first.</summary>
-    public SKBitmap? LastFrame { get; private set; }
+    SKSurface? _last;
 
     public void Touch(PointerAction action, double x, double y) => _pointers.Enqueue(new PointerEvent(action, 1, new Point(x, y)));
 
@@ -40,12 +39,24 @@ public sealed class ScriptedBackend(IHostBackend inner) : IHostBackend
         return new(Held, 0, 0, 0, 0);
     }
 
-    public void Present(SKPixmap frame)
+    public SKSurface CreateFrame() => inner.CreateFrame();
+
+    public void Present(SKSurface frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        LastFrame ??= new SKBitmap(frame.Info);
-        frame.ReadPixels(LastFrame.Info, LastFrame.GetPixels(), LastFrame.RowBytes, 0, 0);
+        _last = frame;
         inner.Present(frame);
+    }
+
+    /// <summary>A copy of the last frame presented, or null before the first. It is read only when a shot asks, since
+    /// reading a GPU frame back stalls the GPU.</summary>
+    public SKBitmap? Snapshot()
+    {
+        if (_last is null)
+            return null;
+        var copy = new SKBitmap(new SKImageInfo(PixelSize.Width, PixelSize.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        _last.ReadPixels(copy.Info, copy.GetPixels(), copy.RowBytes, 0, 0);
+        return copy;
     }
 
     public void WaitForNextFrame() => inner.WaitForNextFrame();

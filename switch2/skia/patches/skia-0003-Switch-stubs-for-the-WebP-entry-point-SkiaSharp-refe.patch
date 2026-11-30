@@ -1,0 +1,47 @@
+From 68ea9eb80a7a0a4fc7bd0a3c43239f3e55874d38 Mon Sep 17 00:00:00 2001
+From: PKForge <pkforge@localhost>
+Date: Sun, 29 Nov 2026 20:54:38 +0000
+Subject: [PATCH 3/4] Switch: stubs for the WebP entry point SkiaSharp
+ references
+
+---
+ BUILD.gn                      |  1 +
+ src/xamarin/SkSwitchStubs.cpp | 14 ++++++++++++++
+ 2 files changed, 15 insertions(+)
+ create mode 100644 src/xamarin/SkSwitchStubs.cpp
+
+diff --git a/BUILD.gn b/BUILD.gn
+index 7109f8f55e..adb386262a 100644
+--- a/BUILD.gn
++++ b/BUILD.gn
+@@ -3600,6 +3600,7 @@ skiasharp_build("SkiaSharp") {
+     "src/xamarin/SkManagedStream.cpp",
+     "src/xamarin/SkManagedTraceMemoryDump.cpp",
+     "src/xamarin/WinRTCompat.cpp",
++    "src/xamarin/SkSwitchStubs.cpp",
+   ]
+ 
+   libs = []
+diff --git a/src/xamarin/SkSwitchStubs.cpp b/src/xamarin/SkSwitchStubs.cpp
+new file mode 100644
+index 0000000000..51f4ffa32c
+--- /dev/null
++++ b/src/xamarin/SkSwitchStubs.cpp
+@@ -0,0 +1,14 @@
++/*
++ * Switch (libounce): this build has no WebP encoder, but SkiaSharp's C API files that
++ * the app does use also reference it. This answers "not available" (false), as Skia does when a feature
++ * is off.
++ */
++#if defined(__SWITCH__)
++
++#include "include/encode/SkWebpEncoder.h"
++
++namespace SkWebpEncoder {
++bool Encode(SkWStream*, const SkPixmap&, const Options&) { return false; }
++}
++
++#endif // defined(__SWITCH__)
+-- 
+2.39.5
+

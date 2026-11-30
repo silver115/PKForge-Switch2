@@ -18,6 +18,8 @@ and in the app's romfs). `PKForge.nro` also contains the software below, and car
 | inih (Ben Hoyt) | BSD-3-Clause | `inih-LICENSE.txt` |
 | SkiaSharp | MIT | `SkiaSharp-LICENSE.txt` |
 | Skia | BSD-3-Clause | `skia-LICENSE.txt` |
+| libjpeg-turbo, inside Skia. This software is based in part on the work of the Independent JPEG Group. | IJG License and BSD-3-Clause | `libjpeg-turbo-LICENSE.md`, `libjpeg-turbo-README.ijg.txt` |
+| OunceVK 26.2.2 (ouncebrew's Mesa: EGL, OpenGL ES through Zink, the NVK Vulkan driver) | MIT, with parts under Apache-2.0, BSL-1.0 and SGI-B-2.0 | `ouncevk-MIT.txt`, `Apache-2.0.txt`, `ouncevk-BSL-1.0.txt`, `ouncevk-SGI-B-2.0.txt` |
 | FreeType, used under the FreeType License | FTL | `freetype-LICENSE.txt`, `freetype-FTL.txt` |
 | libpng | libpng License | `libpng-LICENSE.txt` |
 | Expat | MIT | `expat-COPYING.txt` |
@@ -33,5 +35,7 @@ and in the app's romfs). `PKForge.nro` also contains the software below, and car
 | Mozilla's root certificates, as Debian's ca-certificates packs them | MPL-2.0 | `MPL-2.0.txt` |
 | M PLUS Rounded 1c font (The Rounded M+ Project Authors) | SIL Open Font License 1.1 | `MPLUSRounded1c-OFL.txt` |
 | NDS12 font (Caveras) | CC BY-NC-SA 3.0 | `NDS12-license.txt` |
+| Droid Sans Mono font (digitized data copyright 2007, Google Corporation), from the Android Open Source Project | Apache-2.0 | `Apache-2.0.txt` |
+| Noto Sans Symbols 2 font, U+25A0-26FF subset (The Noto Project Authors) | SIL Open Font License 1.1 | `NotoSansSymbols2-OFL.txt` |
 
 Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.
