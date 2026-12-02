@@ -1,0 +1,28 @@
+# The Living Dex Autopilot on the console's real saves, read only (netload.py --script autopilot --report): open it,
+# show the intro whether or not it was seen (Minus), choose the remembered destination, then Continue once for the dry
+# run. Plus is pressed once only, so it can never reach Apply. Each step prints the page's labels and takes a shot.
+wait 3000
+page HomePage
+tap 357 386
+wait 25000
+press Minus
+wait 2000
+shot autopilot-1-intro
+press A
+wait 5000
+shot autopilot-2-where
+tree
+press A
+wait 25000
+shot autopilot-3-review
+tree
+press Plus
+wait 40000
+shot autopilot-4-dry-run
+tree
+press B
+wait 2000
+press B
+wait 2000
+press B
+wait 2000

@@ -18,7 +18,14 @@ public sealed class LoadingOverlay
 
     public static LoadingOverlay Show(Grid host, string title, string subtitle) => new(host, title, subtitle);
 
+#if SWITCH2
+    /// <summary>The waiting screen with no Cancel, for work that must finish; the caller closes it.</summary>
+    public static LoadingOverlay ShowBlocking(Grid host, string title, string subtitle) => new(host, title, subtitle, cancellable: false);
+
+    private LoadingOverlay(Grid host, string title, string subtitle, bool cancellable = true)
+#else
     private LoadingOverlay(Grid host, string title, string subtitle)
+#endif
     {
         _host = host;
         _progress = new Label
@@ -34,6 +41,10 @@ public sealed class LoadingOverlay
         var cancel = Kit.Capsule("Cancel", UiTokens.Ink1);
         cancel.HorizontalOptions = LayoutOptions.Center;
         cancel.Clicked += (_, _) => Cancellation.Cancel();
+#if SWITCH2
+        // B and taps outside still cancel the token, which blocking work never reads.
+        cancel.IsVisible = cancellable;
+#endif
 
         var content = new VerticalStackLayout
         {

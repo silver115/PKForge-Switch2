@@ -827,10 +827,21 @@ public sealed partial class HomePage : ContentPage, IPadHandler
 
     private async Task ExportAllDataAsync()
     {
+#if SWITCH2
+        // The player waits on a window with no Cancel until the .zip is packed and on the SD card.
+        var window = LoadingOverlay.ShowBlocking(_hostGrid, "Export all PKForge data", "Packing everything PKForge keeps. Keep PKForge open.");
+#endif
         try
         {
+#if SWITCH2
+            var path = await Task.Run(() => AppDataTransfer.ExportForSharing(new ExportProgress(window.Report)));
+#else
             var path = await Task.Run(AppDataTransfer.ExportForSharing);
+#endif
             AppLog.Info("transfer", "Player exported all PKForge data");
+#if SWITCH2
+            window.Report("Saving to the SD card...", 1);
+#endif
             // With a PKForge folder the archive also lands in its Exports/, beside the share sheet.
             if (Mirror is { Folder: not null } mirror)
             {
@@ -845,6 +856,12 @@ public sealed partial class HomePage : ContentPage, IPadHandler
             AppLog.Error("transfer", "Exporting PKForge data failed", error);
             await PadMenu.ShowAsync(_hostGrid, "Export all PKForge data", $"The data could not be packed. {Domain.ErrorText.Plain(error)}", "OK");
         }
+#if SWITCH2
+        finally
+        {
+            window.Close();
+        }
+#endif
     }
 
     private async Task ImportDataAsync()

@@ -83,7 +83,7 @@ public static class DataArchive
 
     /// <summary>Writes the archive of everything under <paramref name="appDataRoot"/> worth keeping.</summary>
     public static DataArchiveManifest Export(Stream output, string appDataRoot, IReadOnlyList<PreferenceValue> preferences,
-        string appVersion, DateTimeOffset now)
+        string appVersion, DateTimeOffset now, IProgress<(long Done, long Total)>? progress = null)
     {
         var files = KeptFiles(appDataRoot).ToArray();
         var manifest = new DataArchiveManifest(FormatName, CurrentFormatVersion, appVersion, now,
@@ -103,8 +103,15 @@ public static class DataArchive
         using var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
         WriteJson(zip, ManifestEntry, manifest);
         WriteJson(zip, PreferencesEntry, preferences);
-        foreach (var (path, entry) in files)
-            zip.CreateEntryFromFile(path, entry, CompressionLevel.Optimal);
+        // Bytes, not files, so a time-left estimate holds when a few big files sit among many small ones.
+        var lengths = files.Select(f => new FileInfo(f.Path).Length).ToArray();
+        long total = lengths.Sum(), done = 0;
+        progress?.Report((0, total));
+        for (var i = 0; i < files.Length; i++)
+        {
+            zip.CreateEntryFromFile(files[i].Path, files[i].Entry, CompressionLevel.Optimal);
+            progress?.Report((done += lengths[i], total));
+        }
         return manifest;
     }
 

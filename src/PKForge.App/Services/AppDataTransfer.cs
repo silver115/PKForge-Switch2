@@ -71,24 +71,40 @@ public static class AppDataTransfer
 #endif
 
     /// <summary>Writes an archive of everything here to <paramref name="path"/>.</summary>
+#if SWITCH2
+    public static DataArchiveManifest ExportTo(string path, IProgress<(long Done, long Total)>? progress = null)
+#else
     public static DataArchiveManifest ExportTo(string path)
+#endif
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temporary = path + ".tmp";
         DataArchiveManifest manifest;
         using (var output = File.Create(temporary))
+#if SWITCH2
+            manifest = DataArchive.Export(output, Root, ReadPreferences(), AppInfo.Current.VersionString, DateTimeOffset.UtcNow, progress);
+#else
             manifest = DataArchive.Export(output, Root, ReadPreferences(), AppInfo.Current.VersionString, DateTimeOffset.UtcNow);
+#endif
         File.Move(temporary, path, overwrite: true);
         return manifest;
     }
 
     /// <summary>An archive in the cache, for the share sheet.</summary>
+#if SWITCH2
+    public static string ExportForSharing(IProgress<(long Done, long Total)>? progress = null)
+#else
     public static string ExportForSharing()
+#endif
     {
         var path = Path.Combine(FileSystem.CacheDirectory, "export", $"pkforge-data-{DateTime.Now:yyyyMMdd-HHmm}.zip");
         foreach (var old in Directory.Exists(Path.GetDirectoryName(path)) ? Directory.GetFiles(Path.GetDirectoryName(path)!) : [])
             File.Delete(old);
+#if SWITCH2
+        ExportTo(path, progress);
+#else
         ExportTo(path);
+#endif
         return path;
     }
 

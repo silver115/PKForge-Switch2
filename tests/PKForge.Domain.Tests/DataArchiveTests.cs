@@ -205,6 +205,49 @@ public sealed class DataArchiveTests : IDisposable
         return output.ToArray();
     }
 
+    [Fact]
+    public void Export_ReportsBytesPackedAfterEachFile()
+    {
+        FillOldDevice();
+        var reports = new Reports();
+        using var output = new MemoryStream();
+
+        DataArchive.Export(output, Old, Preferences, "3.2.0", new DateTimeOffset(2026, 11, 10, 12, 0, 0, TimeSpan.Zero), reports);
+
+        using var zip = new ZipArchive(new MemoryStream(output.ToArray()), ZipArchiveMode.Read);
+        var data = zip.Entries.Where(e => e.FullName.StartsWith("data/", StringComparison.Ordinal)).ToList();
+        Assert.Equal(data.Count + 1, reports.List.Count);
+        Assert.Equal((0L, data.Sum(e => e.Length)), reports.List[0]);
+        Assert.All(reports.List.Zip(reports.List.Skip(1)), pair => Assert.True(pair.Second.Done >= pair.First.Done));
+        Assert.Equal(reports.List[^1].Total, reports.List[^1].Done);
+        Assert.Equal(data.Sum(e => e.Length), reports.List[^1].Total);
+        Assert.Equal(EntryNames(ExportOld()), zip.Entries.Select(e => e.FullName));
+    }
+
+    [Fact]
+    public void Export_OfAnEmptyFolderStillReportsOnce()
+    {
+        Directory.CreateDirectory(Old);
+        var reports = new Reports();
+
+        DataArchive.Export(new MemoryStream(), Old, Preferences, "3.2.0", DateTimeOffset.UnixEpoch, reports);
+
+        Assert.Equal([(0L, 0L)], reports.List);
+    }
+
+    private static string[] EntryNames(byte[] archive)
+    {
+        using var zip = new ZipArchive(new MemoryStream(archive), ZipArchiveMode.Read);
+        return [.. zip.Entries.Select(e => e.FullName)];
+    }
+
+    // Progress<T> posts to the thread pool, so it would report after the export returns.
+    private sealed class Reports : IProgress<(long Done, long Total)>
+    {
+        public List<(long Done, long Total)> List { get; } = [];
+        public void Report((long Done, long Total) value) => List.Add(value);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);

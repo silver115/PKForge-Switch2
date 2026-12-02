@@ -16,8 +16,12 @@ sealed class SdShare(string root, Func<Page?> page) : IShare
         return Tell(path);
     }
 
-    public Task RequestAsync(ShareFileRequest request) =>
-        request.File is { } file ? Tell(SdFiles.Keep(file.FullPath, root)) : Task.CompletedTask;
+    // The copy runs off the UI thread, so a waiting window keeps moving during it.
+    public async Task RequestAsync(ShareFileRequest request)
+    {
+        if (request.File is { } file)
+            await Tell(await Task.Run(() => SdFiles.Keep(file.FullPath, root)));
+    }
 
     public Task RequestAsync(ShareMultipleFilesRequest request)
     {

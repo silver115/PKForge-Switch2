@@ -26,7 +26,12 @@ public sealed class CommunityBoxService
 
     public CommunityBoxService()
     {
+#if SWITCH2
+        // .NET's TLS does not run on the console; the host's HTTPS does.
+        _http = ConsoleHttps.Default is { } console ? new HttpClient(console, disposeHandler: false) : new HttpClient();
+#else
         _http = new HttpClient();
+#endif
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("PKForge");
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         _cacheRoot = System.IO.Path.Combine(FileSystem.CacheDirectory, "community");

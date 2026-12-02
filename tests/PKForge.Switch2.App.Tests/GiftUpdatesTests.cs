@@ -122,6 +122,15 @@ public sealed class GiftUpdatesTests : IDisposable
         Assert.Throws<IOException>(() => GiftUpdates.Get(Answering(Encoding.ASCII.GetBytes(reply)), "host", "/", 100));
 
     [Fact]
+    public async Task ConsoleHttps_KeepsTheStatusAndTheBody()
+    {
+        using var ok = new HttpClient(new ConsoleHttps(Answering(Ok("hello"u8.ToArray()))));
+        Assert.Equal("hello", await ok.GetStringAsync("https://api.github.com/x"));
+        using var limited = new HttpClient(new ConsoleHttps(Answering(Http("HTTP/1.1 403 Forbidden\r\nContent-Length: 2", "{}"u8.ToArray()))));
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await limited.GetAsync("https://api.github.com/x")).StatusCode);
+    }
+
+    [Fact]
     public void ApplyDates_AddsWrittenOutDates_AndSkipsTheRest()
     {
         GiftUpdates.ApplyDates(Dates("""

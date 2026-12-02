@@ -15,7 +15,7 @@ public static class AppHost
     public const string Build = "320";
 
     /// <param name="music">The console's music output; null (the headless host) keeps the app silent.</param>
-    /// <param name="connect">Opens an HTTPS connection to a host, for the gift updates; null keeps the app offline.</param>
+    /// <param name="connect">Opens an HTTPS connection to a host, for the gift updates and Community boxes; null keeps the app offline.</param>
     public static LiteRunner Start(IHostBackend backend, IConsoleSaveHost saves, LitePaths paths, Func<string, Stream> openPackageFile,
         IMusicOutput? music = null, Func<string, Stream>? connect = null)
     {
@@ -38,6 +38,7 @@ public static class AppHost
         });
         LitePlatform.SetAppInfo("PKForge", "org.pkforge.app", Version, Build);
         ClearStaleEvents(paths.Cache, openPackageFile);
+        ConsoleHttps.Default = connect is null ? null : new ConsoleHttps(connect);
         GiftUpdates.Start(Path.Combine(paths.AppData, "gift-updates"), connect, openPackageFile);
         // The console's own storage is the one save source, so the emulator-linking wizard never shows.
         Preferences.Default.Set("setup_complete", true);

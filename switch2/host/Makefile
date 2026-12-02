@@ -32,7 +32,7 @@ ROMFS		:=	build/romfs
 
 APP_TITLE	=	PKForge
 APP_AUTHOR	:=	PKForge
-APP_VERSION	:=	0.5.0
+APP_VERSION	:=	0.5.1
 
 ARCH	:=	$(SWITCH2_CPU) -mtp=soft -fPIE
 
@@ -69,7 +69,7 @@ CFLAGS	+=	$(INCLUDE) -D__SWITCH__ \
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=c++17
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map) \
-			-Wl,--wrap=SystemNative_Socket -Wl,--wrap=SystemNative_GetHostEntryForName
+			-Wl,--wrap=SystemNative_Socket -Wl,--wrap=SystemNative_GetHostEntryForName -Wl,--wrap=fchmod
 
 LIBS	:=	$(AOT_OBJS) \
 			$(PKF_DEPS)/skia/out/libnx/switch/libSkiaSharp.a \

@@ -37,7 +37,7 @@ public static partial class GiftUpdates
 
     private const string SettingKey = "gift_updates";
 
-    /// <summary>The player's setting, on unless they turned it off. Off, the app does not go online; what earlier checks
+    /// <summary>The player's setting, on unless they turned it off. Off, the gift check does not go online; what earlier checks
     /// stored is still used.</summary>
     public static bool IsOn => Preferences.Default.Get(SettingKey, true);
 
@@ -245,6 +245,17 @@ public static partial class GiftUpdates
     /// <summary>One HTTPS GET. Only a complete 200 answer within the limit is returned; redirects are not followed.</summary>
     internal static byte[] Get(Func<string, Stream> connect, string host, string path, int maxBytes, string accept = "*/*")
     {
+        var (status, body) = Send(connect, host, path, maxBytes, accept);
+        return status == 200 ? body : throw new IOException($"{host}{path}: HTTP status {status}");
+    }
+
+    // pkfhost holds one TLS connection at a time, so the gift check and Community boxes take turns.
+    private static readonly Lock Wire = new();
+
+    /// <summary>One HTTPS GET: the answer's status and its whole body within the limit; redirects are not followed.</summary>
+    internal static (int Status, byte[] Body) Send(Func<string, Stream> connect, string host, string path, int maxBytes, string accept = "*/*")
+    {
+        using var turn = Wire.EnterScope();
         using var connection = connect(host);
         connection.Write(Encoding.ASCII.GetBytes(
             $"GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: PKForge-Switch2\r\nAccept: {accept}\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n"));
@@ -261,8 +272,8 @@ public static partial class GiftUpdates
         if (headEnd < 0)
             throw new IOException($"{host}{path}: no HTTP answer");
         var head = Encoding.ASCII.GetString(answer[..headEnd]).Split("\r\n");
-        if (head[0].Split(' ') is not [_, "200", ..])
-            throw new IOException($"{host}{path}: {head[0]}");
+        if (head[0].Split(' ') is not [_, var code, ..] || !int.TryParse(code, NumberStyles.None, CultureInfo.InvariantCulture, out var status))
+            throw new IOException($"{host}{path}: no HTTP answer");
         string? Header(string name) => head.Skip(1).Select(line => line.Split(':', 2))
             .FirstOrDefault(pair => pair.Length == 2 && pair[0].Trim().Equals(name, StringComparison.OrdinalIgnoreCase))?[1].Trim();
         var body = answer[(headEnd + 4)..];
@@ -271,7 +282,7 @@ public static partial class GiftUpdates
             whole = Unchunk(body);
         else if (int.TryParse(Header("Content-Length"), NumberStyles.None, CultureInfo.InvariantCulture, out var length) && length == body.Length)
             whole = body.ToArray();
-        return whole is not null && whole.Length <= maxBytes ? whole : throw new IOException($"{host}{path}: the answer is cut short or too large");
+        return whole is not null && whole.Length <= maxBytes ? (status, whole) : throw new IOException($"{host}{path}: the answer is cut short or too large");
     }
 
     private static byte[]? Unchunk(ReadOnlySpan<byte> body)
