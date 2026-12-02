@@ -29,7 +29,8 @@ runs at about 100 fps.
   firmware 23.0.1.
 - About 230 MB free on the SD card: the app is 205 MB, and its save backups need room too.
 - Touch works in handheld mode. Docked mode has not been tested.
-- An internet connection is optional. PKForge uses it only for [gift updates](#mystery-gifts).
+- An internet connection is optional. PKForge uses it only for [gift updates](#mystery-gifts) and
+  [Community boxes](#community-boxes).
 
 ## Installation
 
@@ -95,6 +96,12 @@ though GitHub sees the console's IP address, as it does for any download. To kee
 Editing and safety, and turn off **Gift updates**. Some gifts need new PKHeX code as well, and those come with a later
 release.
 
+## Community boxes
+
+On Home, open Events and choose **Community boxes** to browse [RoC's PC](https://github.com/ReignOfComputer/RoCs-PC),
+a collection of event Pokémon files sorted by generation, and put the ones you pick into the Bank. PKForge downloads the folders
+from GitHub only while you browse them, and sends nothing about you or your saves.
+
 ## Games
 
 | Game | Reading | Saving | Restore points |
@@ -130,7 +137,7 @@ then, saving in that game shows a message instead.
 ## Limitations
 
 - Every screen and tool has been opened without errors, on a PC test build and on a Switch 2.
-- Apart from the gift updates, no internet features yet: no update check, no park weather and no community boxes.
+- Apart from the gift updates and Community boxes, no internet features yet: no update check and no park weather.
 - If the GPU cannot start, PKForge draws on the CPU instead, which is slower and has no page animations.
 
 ## Reporting problems
@@ -142,8 +149,8 @@ publicly.
 ## Source code
 
 The port's source is on the [`source`](https://github.com/silver115/PKForge-Switch2/tree/source) branch, and each
-release names the tag it was built from (v0.5.0:
-[`switch2-v0.5.0`](https://github.com/silver115/PKForge-Switch2/tree/switch2-v0.5.0)). It is PKForge with the Switch 2
+release names the tag it was built from (v0.5.1:
+[`switch2-v0.5.1`](https://github.com/silver115/PKForge-Switch2/tree/switch2-v0.5.1)). It is PKForge with the Switch 2
 work added in `switch2/`, `src/PKForge.MauiLite/` and `src/PKForge.Switch2.*`. Three PKHeX commits it needs are in
 `switch2/patches/pkhex`.
 [`switch2/README.md`](https://github.com/silver115/PKForge-Switch2/blob/source/switch2/README.md) explains how to build
@@ -160,7 +167,8 @@ it.
 - SkiaSharp, which draws every screen, and [OunceVK](https://github.com/ouncebrew/ouncevk) by ouncebrew, which lets
   it draw on the console's GPU.
 - [Project Pokémon's EventsGallery](https://github.com/projectpokemon/EventsGallery), for the Mystery Gift cards.
-- [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), for the gift updates' HTTPS.
+- [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), for the HTTPS of the gift updates and Community boxes.
+- [RoC's PC](https://github.com/ReignOfComputer/RoCs-PC) by ReignOfComputer, for the Community boxes.
 
 ## License
 
