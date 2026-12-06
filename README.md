@@ -167,7 +167,7 @@ publicly.
 
 The port's source is on the [`source`](https://github.com/silver115/PKForge-Switch2/tree/source) branch, and each
 release names the tag it was built from (v0.5.2:
-[`switch2-v0.5.2`](https://github.com/silver115/PKForge-Switch2/tree/switch2-v0.5.2)). It is PKForge with the Switch 2
+[`switch2-v0.5.2-r2`](https://github.com/silver115/PKForge-Switch2/tree/switch2-v0.5.2-r2)). It is PKForge with the Switch 2
 work added in `switch2/`, `src/PKForge.MauiLite/` and `src/PKForge.Switch2.*`. Three PKHeX commits it needs are in
 `switch2/patches/pkhex`.
 [`switch2/README.md`](https://github.com/silver115/PKForge-Switch2/blob/source/switch2/README.md) explains how to build
