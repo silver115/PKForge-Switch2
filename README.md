@@ -29,8 +29,8 @@ runs at about 100 fps.
   firmware 23.0.1.
 - About 230 MB free on the SD card: the app is 205 MB, and its save backups need room too.
 - Touch works in handheld mode. Docked mode has not been tested.
-- An internet connection is optional. PKForge uses it only for [gift updates](#mystery-gifts) and
-  [Community boxes](#community-boxes).
+- An internet connection is optional. PKForge uses it for [gift updates](#mystery-gifts),
+  [Community boxes](#community-boxes), [pictures and the park](#pictures-and-the-park) and the update notice.
 
 ## Installation
 
@@ -102,6 +102,20 @@ On Home, open Events and choose **Community boxes** to browse [RoC's PC](https:/
 a collection of event Pokémon files sorted by generation, and put the ones you pick into the Bank. PKForge downloads the folders
 from GitHub only while you browse them, and sends nothing about you or your saves.
 
+## Pictures and the park
+
+HOME renders (Bank), item pictures and item descriptions (bag) download over the console's own internet connection as
+you browse. They download one at a time and stay on the SD card. With no connection, PKForge shows its pixel sprites
+and plain item names. There is no 600 MB sprite pack to download on the console. Settings, Look and feel, **Sprite
+pictures** explains how pictures download instead.
+
+Brilliant Diamond and Shining Pearl box icons download one icon at a time from the add-on's upstream files. The
+Poképark's event pop-ups show animated Showdown sprites, and the park can use the real weather, both over the same
+connection.
+
+PKForge also checks the [releases page](https://github.com/silver115/PKForge-Switch2/releases) and tells you when a
+newer version is out. It does not install it. You update from the releases page or a homebrew store.
+
 ## Games
 
 | Game | Reading | Saving | Restore points |
@@ -137,7 +151,10 @@ then, saving in that game shows a message instead.
 ## Limitations
 
 - Every screen and tool has been opened without errors, on a PC test build and on a Switch 2.
-- Apart from the gift updates and Community boxes, no internet features yet: no update check and no park weather.
+- Not yet tested on a console: Brilliant Diamond and Shining Pearl box icons, animated park sprites, the park's real
+  weather and the update notice.
+- If you opened a bag on an older version within the last 20 hours, some item icons can stay blank for up to 20 hours
+  after you update. They come back by themselves.
 - If the GPU cannot start, PKForge draws on the CPU instead, which is slower and has no page animations.
 
 ## Reporting problems
@@ -149,8 +166,8 @@ publicly.
 ## Source code
 
 The port's source is on the [`source`](https://github.com/silver115/PKForge-Switch2/tree/source) branch, and each
-release names the tag it was built from (v0.5.1:
-[`switch2-v0.5.1`](https://github.com/silver115/PKForge-Switch2/tree/switch2-v0.5.1)). It is PKForge with the Switch 2
+release names the tag it was built from (v0.5.2:
+[`switch2-v0.5.2`](https://github.com/silver115/PKForge-Switch2/tree/switch2-v0.5.2)). It is PKForge with the Switch 2
 work added in `switch2/`, `src/PKForge.MauiLite/` and `src/PKForge.Switch2.*`. Three PKHeX commits it needs are in
 `switch2/patches/pkhex`.
 [`switch2/README.md`](https://github.com/silver115/PKForge-Switch2/blob/source/switch2/README.md) explains how to build
@@ -167,8 +184,10 @@ it.
 - SkiaSharp, which draws every screen, and [OunceVK](https://github.com/ouncebrew/ouncevk) by ouncebrew, which lets
   it draw on the console's GPU.
 - [Project Pokémon's EventsGallery](https://github.com/projectpokemon/EventsGallery), for the Mystery Gift cards.
-- [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), for the HTTPS of the gift updates and Community boxes.
+- [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), for the HTTPS of the downloads.
 - [RoC's PC](https://github.com/ReignOfComputer/RoCs-PC) by ReignOfComputer, for the Community boxes.
+- [libwebp](https://chromium.googlesource.com/webm/libwebp) and [wuffs](https://github.com/google/wuffs), which decode
+  the WebP and GIF pictures.
 
 ## License
 
