@@ -47,7 +47,8 @@ results.Write("env.drawing", drawing);
 // Page changes animate only on the GPU: full-screen fades cost too much on the CPU.
 PageTransitions.Enabled = gpu is not null;
 var backend = new ConsoleBackend(gpu);
-// netload.py --script <name>: a test script from romfs drives the app in place of the person, then the app quits.
+// netload.py --script <name>: a test script drives the app in place of the person, then the app quits. Release builds
+// carry no scripts: netload.py copies it to sdmc:/switch/PKForge/scripts over the console's FTP server first.
 var script = args.SkipWhile(arg => arg != "--script").Skip(1).FirstOrDefault();
 var scripted = script is null ? null : new ScriptedBackend(backend);
 try
@@ -88,7 +89,7 @@ try
         runner.Run();
     else
     {
-        var passed = ScriptRunner.Run(runner, scripted, File.ReadAllLines($"/app/scripts/{script}.txt"), $"{Logs}/script-{script}") == 0;
+        var passed = ScriptRunner.Run(runner, scripted, File.ReadAllLines($"sdmc:/switch/PKForge/scripts/{script}.txt"), $"{Logs}/script-{script}") == 0;
         results.Write($"script.{script}", passed ? "pass" : "fail");
         Console.WriteLine($"script {script}: {(passed ? "pass" : "fail")}");
     }

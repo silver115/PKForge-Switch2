@@ -3,7 +3,7 @@
 # switch2/app/PKForge.Switch2; the phase 0 spike is switch2/spike/PKForge.Switch2.Spike/PKForge.Switch2.Spike.csproj):
 #   sh switch2/host/build.sh        Mono interpreter: the app's IL and the whole framework in romfs
 #   sh switch2/host/build.sh aot    full AOT: ILLink, then mono-aot-cross on every assembly
-# Everything it makes stays under switch2/host/build/, which the NAS mirror leaves alone; logs land there too.
+# Everything it makes stays under switch2/host/build/; logs land there too.
 # Based on mono-nx's native/aot/build_aot.sh.
 set -e
 : "${PKF_DEPS:=/deps}"

@@ -11,7 +11,5 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../src/PKForge.Switch2.App/PKForge.Switch2.App.csproj" />
-    <!-- Test scripts for the console's real saves (netload.py with a script name), in romfs at /app/scripts. -->
-    <Content Include="scripts/*.txt" Link="app/scripts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
