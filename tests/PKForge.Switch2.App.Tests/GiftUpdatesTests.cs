@@ -6,6 +6,7 @@ using PKHeX.Core;
 
 namespace PKForge.Switch2.App.Tests;
 
+[Collection("ConsoleHttps")]
 public sealed class GiftUpdatesTests : IDisposable
 {
     const string Commit = "1111111111111111111111111111111111111111";
@@ -36,9 +37,10 @@ public sealed class GiftUpdatesTests : IDisposable
 
     static byte[] Http(string head, byte[] body) => [.. Encoding.ASCII.GetBytes(head + "\r\n\r\n"), .. body];
 
-    static byte[] Ok(byte[] body) => Http($"HTTP/1.1 200 OK\r\nContent-Length: {body.Length}", body);
+    internal static byte[] Ok(byte[] body) => Http($"HTTP/1.1 200 OK\r\nContent-Length: {body.Length}", body);
 
-    static Func<string, Stream> Answering(byte[] reply) => _ => new Connection(_ => reply);
+    internal static Func<string, Stream> Answering(byte[] reply) => _ => new Connection(_ => reply);
+    internal static Func<string, Stream> Answering(Func<string, byte[]> answer) => _ => new Connection(answer);
 
     Stream Server(string host) => new Connection(request =>
     {

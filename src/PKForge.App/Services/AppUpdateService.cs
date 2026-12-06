@@ -17,12 +17,14 @@ public sealed class AppUpdateService
 {
     private const string LatestUrl = "https://api.github.com/repos/sofianeelhor/PKForge/releases/latest";
     private const string SkippedVersionKey = "update_skipped_version";
+#if !SWITCH2
     private static readonly HttpClient Http = new(new SocketsHttpHandler
     {
         ConnectTimeout = TimeSpan.FromSeconds(15),
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
     })
     { Timeout = TimeSpan.FromMinutes(10) };
+#endif
 
     public string SkippedVersion => Preferences.Default.Get(SkippedVersionKey, "");
 
@@ -30,6 +32,9 @@ public sealed class AppUpdateService
 
     public async Task<AppUpdateCheck> CheckAsync(CancellationToken cancellationToken = default)
     {
+#if SWITCH2
+        return await ConsoleUpdates.CheckAsync(cancellationToken).ConfigureAwait(false);
+#else
         if (AppInfo.Current.PackageName?.EndsWith(".debug", StringComparison.OrdinalIgnoreCase) == true)
             return new AppUpdateCheck(false, null, "Diagnostics builds are updated manually.");
 
@@ -70,10 +75,17 @@ public sealed class AppUpdateService
             AppUpdateRules.IsNewerVersion(AppInfo.Current.VersionString, update.Version)
                 ? $"Version {update.Version} is available."
                 : $"PKForge {AppInfo.Current.VersionString} is up to date.");
+#endif
     }
 
     public bool ShouldPromptAutomatically(AvailableAppUpdate update) =>
-        AppUpdateRules.ShouldPromptAutomatically(AppInfo.Current.VersionString, update.Version, SkippedVersion);
+        AppUpdateRules.ShouldPromptAutomatically(
+#if SWITCH2
+            PKForge.Switch2.AppHost.ReleaseVersion,
+#else
+            AppInfo.Current.VersionString,
+#endif
+            update.Version, SkippedVersion);
 
     public void DontRemindMe(AvailableAppUpdate update) =>
         Preferences.Default.Set(SkippedVersionKey, update.Version);

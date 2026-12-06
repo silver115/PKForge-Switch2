@@ -45,6 +45,7 @@
     <ProjectReference Include="../PKForge.Switch2.Platform/PKForge.Switch2.Platform.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Switch2/bdspicons.tsv" LogicalName="PKForge.Switch2.bdspicons.tsv" />
     <InternalsVisibleTo Include="PKForge.Switch2.App.Tests" />
   </ItemGroup>
   <Import Project="Assets.targets" />

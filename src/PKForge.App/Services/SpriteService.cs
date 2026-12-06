@@ -177,7 +177,11 @@ public sealed class SpriteService : ISpriteService
         });
     }
 
+#if SWITCH2
+    private static HttpClient Http => ConsoleHttps.Client;
+#else
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+#endif
 
     private readonly Dictionary<string, DateTime> _homeRetryAfter = new(StringComparer.Ordinal);
 
@@ -558,7 +562,15 @@ public sealed class SpriteService : ISpriteService
             if (path is null)
             {
                 // Not in the add-on, or not downloaded yet: pixel sprite until it arrives.
+#if SWITCH2
+                // The console has no add-on archive: fetch this one icon, once (a failed one stays waiting, not retried each repaint).
+                var fetch = !_awaitingAddOn.ContainsKey(look.CacheKey) && _awaitingAddOn.Count < 512;
+#endif
+                // shortcut: 512 waiting icons, further icons are not fetched this session, replace with an LRU when that bites.
                 if (_awaitingAddOn.Count < 512) _awaitingAddOn[look.CacheKey] = onLoaded;
+#if SWITCH2
+                if (fetch) FetchBdspIcon(look);
+#endif
                 return true;
             }
             var key = "bdsp-" + path;
@@ -586,6 +598,32 @@ public sealed class SpriteService : ISpriteService
         return false;
     }
 
+#if SWITCH2
+    private void FetchBdspIcon(SpriteLook look) => Task.Run(async () =>
+    {
+        await NetworkGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            foreach (var candidate in BdspIcons.Candidates(look))
+            {
+                if (!BdspIconSource.TryGetUrl(candidate, out var url)) continue;
+                try { await DownloadToDiskAsync(url, Path.Combine(FileSystem.AppDataDirectory, candidate), CancellationToken.None).ConfigureAwait(false); }
+                // A failed download ends this try: the next candidate may be the wrong female/form variant and would win every launch.
+                catch (Exception error) when (error is HttpRequestException or IOException or OperationCanceledException) { return; }
+                Action? done;
+                lock (_gate)
+                {
+                    _bdspPaths.Remove(look.CacheKey);
+                    _awaitingAddOn.Remove(look.CacheKey, out done);
+                }
+                if (done is not null) MainThread.BeginInvokeOnMainThread(done);
+                return;
+            }
+        }
+        finally { NetworkGate.Release(); }
+    });
+
+#endif
     public async Task<bool> DownloadPackFileAsync(SpritePack.Entry entry, CancellationToken cancellationToken)
     {
         var diskPath = Path.Combine(FileSystem.AppDataDirectory, entry.CachePath);

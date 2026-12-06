@@ -21,6 +21,8 @@ and in the app's romfs). `PKForge.nro` also contains the software below, and car
 | libjpeg-turbo, inside Skia. This software is based in part on the work of the Independent JPEG Group. | IJG License and BSD-3-Clause | `libjpeg-turbo-LICENSE.md`, `libjpeg-turbo-README.ijg.txt` |
 | OunceVK 26.2.2 (ouncebrew's Mesa: EGL, OpenGL ES through Zink, the NVK Vulkan driver) | MIT, with parts under Apache-2.0, BSL-1.0 and SGI-B-2.0 | `ouncevk-MIT.txt`, `Apache-2.0.txt`, `ouncevk-BSL-1.0.txt`, `ouncevk-SGI-B-2.0.txt` |
 | FreeType, used under the FreeType License | FTL | `freetype-LICENSE.txt`, `freetype-FTL.txt` |
+| libwebp (commit ca33220), inside Skia, for WebP decoding | BSD-3-Clause, with the patent grant in the file | `libwebp-LICENSE.txt` |
+| Wuffs (commit a0041ac), inside Skia, for GIF decoding | Apache-2.0 | `Apache-2.0.txt` |
 | libpng | libpng License | `libpng-LICENSE.txt` |
 | Expat | MIT | `expat-COPYING.txt` |
 | zlib | zlib License | `zlib-LICENSE.txt` |

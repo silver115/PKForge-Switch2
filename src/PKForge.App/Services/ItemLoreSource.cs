@@ -9,7 +9,11 @@ namespace PKForge.App.Services;
 /// </summary>
 public static class ItemLoreSource
 {
+#if SWITCH2
+    private static HttpClient Http => ConsoleHttps.Client;
+#else
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+#endif
     private static readonly SemaphoreSlim Gate = new(3);
     private static readonly TimeSpan MissTtl = TimeSpan.FromHours(20);
 
@@ -35,6 +39,12 @@ public static class ItemLoreSource
             await File.WriteAllTextAsync(cache, json).ConfigureAwait(false);
             return lore;
         }
+#if SWITCH2
+        catch (OperationCanceledException)
+        {
+            return null; // the console's one connection: a request that waited too long in line retries next time
+        }
+#endif
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or IOException or InvalidDataException)
         {
             try { await File.WriteAllTextAsync(miss, "").ConfigureAwait(false); }

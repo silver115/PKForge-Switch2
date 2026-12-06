@@ -11,6 +11,9 @@ namespace PKForge.Switch2;
 public static class AppHost
 {
     /// <summary>PKForge.App's ApplicationDisplayVersion and ApplicationVersion (its Android manifest values).</summary>
+    /// <summary>The console release version; it must match APP_VERSION in switch2/host/Makefile.</summary>
+    public const string ReleaseVersion = "0.5.2";
+
     public const string Version = "3.2.0";
     public const string Build = "320";
 

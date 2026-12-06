@@ -2,6 +2,7 @@
 //
 //   dotnet run --project tools/SpritePack -- <output-dir> [<staging-dir>]
 //   dotnet run --project tools/SpritePack -- bdsp <output-dir>   (the BDSP-style icon add-on)
+//   dotnet run --project tools/SpritePack -- bdsp-index <output-file>   (the app's icon map)
 //
 // Every file comes from PKForge.Domain.SpritePack.Entries, the same list the app's per-file
 // fallback reads, so names always match the on-device caches. Files are staged on disk first
@@ -19,10 +20,12 @@ using PKHeX.Core;
 
 if (args is ["bdsp", var bdspOutput])
     return await BdspPack.BuildAsync(Path.GetFullPath(bdspOutput));
+if (args is ["bdsp-index", var indexOutput])
+    return await BdspPack.IndexAsync(Path.GetFullPath(indexOutput));
 
 if (args.Length is < 1 or > 2)
 {
-    Console.Error.WriteLine("usage: SpritePack <output-dir> [<staging-dir>]\n       SpritePack bdsp <output-dir>");
+    Console.Error.WriteLine("usage: SpritePack <output-dir> [<staging-dir>]\n       SpritePack bdsp <output-dir>\n       SpritePack bdsp-index <output-file>");
     return 2;
 }
 

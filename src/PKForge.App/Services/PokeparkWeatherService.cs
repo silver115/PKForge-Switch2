@@ -13,7 +13,11 @@ public sealed class PokeparkWeatherService
 {
     private const string CityKey = "pkforge.pokepark.weather.city.v1";
     private const string ReadingKey = "pkforge.pokepark.weather.reading.v1";
+#if SWITCH2
+    private static HttpClient Http => ConsoleHttps.Client;
+#else
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+#endif
     private int _busy;
 
     /// <summary>The city whose weather the park follows, or null when real weather is off.</summary>

@@ -3,7 +3,7 @@
 import os, re, subprocess, sys
 
 skia = sys.argv[1]
-wanted = ['freetype', 'libpng', 'zlib', 'expat', 'wuffs', 'brotli', 'libjpeg-turbo']
+wanted = ['freetype', 'libpng', 'zlib', 'expat', 'wuffs', 'libwebp', 'brotli', 'libjpeg-turbo']
 deps = open(os.path.join(skia, 'DEPS')).read()
 for name in wanted:
     m = re.search(r'^\s*"third_party/externals/%s"\s*:\s*"([^@"]+)@([0-9a-f]+)"' % re.escape(name), deps, re.M)

@@ -22,12 +22,27 @@ internal static class BdspPack
 
     private sealed record TreeEntry([property: JsonPropertyName("path")] string Path, [property: JsonPropertyName("type")] string Type);
 
-    public static async Task<int> BuildAsync(string output)
+    private static HttpClient NewClient()
     {
-        Directory.CreateDirectory(output);
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("PKForge-SpritePack");
+        return http;
+    }
 
+    /// <summary>Writes one "cache path, tab, upstream path" line per icon, ordinal-sorted: the app's map for downloading icons one at a time.</summary>
+    public static async Task<int> IndexAsync(string output)
+    {
+        output = Path.GetFullPath(output);
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        using var http = NewClient();
+        var files = await ListAsync(http);
+        await File.WriteAllTextAsync(output, string.Concat(files.OrderBy(f => f.Key, StringComparer.Ordinal).Select(f => $"{f.Key}\t{f.Value}\n")));
+        Console.WriteLine($"{files.Count} lines: {output}");
+        return 0;
+    }
+
+    private static async Task<Dictionary<string, string>> ListAsync(HttpClient http)
+    {
         var tree = await http.GetFromJsonAsync<Tree>($"https://api.github.com/repos/{Repository}/git/trees/{Commit}?recursive=1")
             ?? throw new InvalidOperationException("The upstream file list could not be read.");
         if (tree.Truncated) throw new InvalidOperationException("The upstream file list is truncated.");
@@ -42,6 +57,15 @@ internal static class BdspPack
             if (BdspIcons.Parse(Path.GetFileName(entry.Path)) is not { } icon || icon.Shiny != shiny) continue;
             files.TryAdd(icon.CachePath, entry.Path); // upstream repeats a few icons across folders
         }
+        return files;
+    }
+
+    public static async Task<int> BuildAsync(string output)
+    {
+        Directory.CreateDirectory(output);
+        using var http = NewClient();
+
+        var files = await ListAsync(http);
         Console.WriteLine($"{files.Count} BDSP icons at {Repository}@{Commit[..7]}");
 
         var archive = Path.Combine(output, "pkforge-bdsp-icons.zip");

@@ -9,7 +9,11 @@ namespace PKForge.App.Services;
 /// </summary>
 public static class ItemArt
 {
+#if SWITCH2
+    private static HttpClient Http => ConsoleHttps.Client;
+#else
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+#endif
     private static readonly SemaphoreSlim Gate = new(6);
     private static TimeSpan MissTtl { get; } = TimeSpan.FromHours(20);
 
@@ -48,6 +52,12 @@ public static class ItemArt
             await File.WriteAllBytesAsync(cache, bytes).ConfigureAwait(false);
             return cache;
         }
+#if SWITCH2
+        catch (OperationCanceledException)
+        {
+            return null; // the console's one connection: a request that waited too long in line retries next time
+        }
+#endif
         catch
         {
             try { await File.WriteAllTextAsync(miss, DateTimeOffset.UtcNow.ToString("O")).ConfigureAwait(false); }

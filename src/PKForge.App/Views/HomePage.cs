@@ -351,7 +351,9 @@ public sealed partial class HomePage : ContentPage, IPadHandler
                 var choice = await PadMenu.ShowAsync(_hostGrid, "Get started", null,
                     new PadOption("Link an emulator", IconPath: "link", Detail: "Where its games keep their saves."),
                     new PadOption("Open a single save file", IconPath: "file", Detail: "One file instead of a whole folder."),
+#if !SWITCH2
                     new PadOption($"Download the sprite pack ({SpritePackDownloader.SizeHint})", IconPath: "download", Detail: "Animated sprites, HOME pictures and item icons, to use offline."),
+#endif
                     new PadOption("Maybe later", IconPath: "close"));
                 switch (choice)
                 {
@@ -767,7 +769,11 @@ public sealed partial class HomePage : ContentPage, IPadHandler
         (new($"Animations: {MotionSetting.Name(MotionSetting.Level)}", IconPath: "gears", Detail: MotionSetting.Describe(MotionSetting.Level)), Stay(CycleMotionAsync)),
         (new($"UI scale: {UiScaleSetting.Name(UiScaleSetting.Percent)}", IconPath: "compact", Detail: UiScaleSetting.Describe(UiScaleSetting.Percent)), Stay(CycleUiScaleAsync)),
         (new(SecondScreenMode.UserOff ? "Second screen: OFF" : "Second screen: ON", IconPath: "compact", Detail: "OFF leaves the other screen free, for an emulator."), Stay(ToggleSecondScreenAsync)),
+#if SWITCH2
+        (new("Sprite pictures", IconPath: "download", Detail: "How pictures download on this console."), Leave(() => DownloadSpritePackAsync(start: false))),
+#else
         (new($"Sprite packs (full pack {SpritePackDownloader.SizeHint})", IconPath: "download", Detail: "Download, resume or delete each pack."), Leave(() => DownloadSpritePackAsync(start: false))),
+#endif
         (new("Music", IconPath: "music", Detail: "Play your own audio files in the background."), Stay(ShowMusicAsync)),
         (new("Home-screen widgets", IconPath: "park", Detail: "Living park, Pokéwalker, partner and egg."), Stay(() => WidgetMenu.ShowAsync(_hostGrid, HomeWidgetTab.Pokepark))),
     ]);
@@ -1163,6 +1169,16 @@ public sealed partial class HomePage : ContentPage, IPadHandler
         if (automatic && !_isAppearing)
             return;
 
+#if SWITCH2
+        var choice = await DialogueChoiceBox.ShowAsync(_hostGrid,
+            $"A new version of PKForge Console is available! Version {update.Version} is on the PKForge-Switch2 releases page on GitHub and in homebrew stores.",
+            "OK", "DON'T REMIND ME");
+        if (choice == "DON'T REMIND ME")
+        {
+            service.DontRemindMe(update);
+            _viewModel.Status = $"I won't remind you about version {update.Version} again.";
+        }
+#else
         var choice = await DialogueChoiceBox.ShowAsync(_hostGrid,
             $"A new version of PKForge is available! Version {update.Version} is ready to install. Would you like to update now?",
             "YES", "NO", "DON'T REMIND ME");
@@ -1179,6 +1195,7 @@ public sealed partial class HomePage : ContentPage, IPadHandler
                 _viewModel.Status = $"I won't remind you about version {update.Version} again.";
                 break;
         }
+#endif
     }
 
     private async Task InstallUpdateAsync(AvailableAppUpdate update)
@@ -1329,9 +1346,15 @@ public sealed partial class HomePage : ContentPage, IPadHandler
     /// </summary>
     private async Task DownloadSpritePackAsync(bool start = true)
     {
+#if SWITCH2
+        await DialogueBox.ShowSequenceAsync(_hostGrid,
+            "On this console, pictures download one at a time as you browse, and stay saved on the SD card.",
+            "With no internet connection, PKForge shows its pixel sprites instead.");
+#else
         var downloader = IPlatformApplication.Current?.Services.GetService<SpritePackDownloader>();
         if (downloader is null) return;
         await SpritePackScreen.ShowAsync(_hostGrid, downloader, text => _viewModel.Status = text, download: start);
+#endif
     }
 
     private async Task LinkFileAsync()

@@ -8,6 +8,7 @@ namespace PKForge.Switch2.App.Tests;
 // The park's "Drawing: GPU / CPU" option picks Android's surface there. On the Switch the whole app already draws
 // on the GPU, or on the CPU when the GPU fails, so the park always takes its GPU view: the option's CPU choice would
 // put it on MauiLite's CPU canvas, about 4 times slower (2026-11-30 console runs: 36 ms a frame against 9.5).
+[Collection("ConsoleHttps")]
 public sealed class ParkCanvasTests : IDisposable
 {
     readonly string _folder = Directory.CreateTempSubdirectory("parkcanvas").FullName;

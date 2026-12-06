@@ -19,7 +19,11 @@ public sealed class PokeparkSpriteService
 {
     private const string Root = "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/";
     private const int Capacity = 64;
+#if SWITCH2
+    private static HttpClient Http => ConsoleHttps.Client;
+#else
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(12) };
+#endif
     private readonly SemaphoreSlim _network = new(2);
     private readonly object _gate = new();
     private readonly Dictionary<string, Sheet?> _sheets = new();
