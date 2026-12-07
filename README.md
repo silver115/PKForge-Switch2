@@ -14,6 +14,13 @@ runs at about 100 fps.
 > Account banned. PKForge refuses to save a Pokémon that PKHeX calls illegal unless you turn on HaX mode, but no save
 > editor can promise that an account will never be banned. Back up your saves before you edit, and keep edited Pokémon offline.
 
+## Demo
+
+[![PKForge on a Switch 2: Legends: Z-A boxes, the Mystery Gift gallery, a Summary, the Bank and the Poképark](screenshots/demo.gif)](https://github.com/silver115/PKForge-Switch2/releases/download/v0.5.2/PKForge-Switch2-demo.mp4)
+
+The preview above loops a few scenes. Select it to download the full 97-second video, which was recorded on a Switch 2
+with the console's Capture button.
+
 ## Screenshots
 
 | | |
